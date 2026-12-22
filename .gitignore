@@ -1,0 +1,4 @@
+.tmp/
+*.app/
+.DS_Store
+.build/
