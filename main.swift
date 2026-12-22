@@ -435,7 +435,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
     today.alignment = .right
     today.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
     today.textColor = .white
-    let heading = label("Until exam", 18, 235, 160, 12, .semibold)
+    let heading = label("Net study time", 18, 235, 220, 12, .semibold)
     heading.textColor = NSColor(white: 0.64, alpha: 1)
     for j in exams.indices {
       let y = 202 - j * 46
@@ -448,11 +448,9 @@ final class Countdown: NSObject, NSApplicationDelegate {
       let row = [
         label(exams[j].name, 54, y + 7, 186, 12.5, .medium),
         label("", 241, y + 7, 108, 14, .semibold),
-        label("", 54, y - 11, 138, 11, .regular),
-        label("", 305, y - 11, 44, 11, .medium),
-        label("", 195, y - 11, 108, 11, .medium),
+        label("", 54, y - 11, 186, 11, .regular),
+        label("", 241, y - 11, 108, 11, .medium),
       ]
-      row[4].font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
       row[3].alignment = .right
       row[1].alignment = .right
       row[1].font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
@@ -473,30 +471,30 @@ final class Countdown: NSObject, NSApplicationDelegate {
     today.stringValue = clock(studyToday(now, starts))
     let i = current(now, starts)
     let real = starts[i].timeIntervalSince(now)
-    let (budget, _, _) = plan.budget(now, starts[i])
+    let net = starts.indices.map { j in
+      let begin = j == 0 ? now : max(now, starts[j - 1].addingTimeInterval(7200))
+      return plan.budget(begin, starts[j]).0
+    }
     let done = real <= -7200
     let progress = real <= 0 && !done
     let color: NSColor = done ? .systemGreen : urgency(real)
     island.tint = color
     island.subject = done ? "Exams" : exams[i].short
-    island.value = done ? "Done" : (progress ? "In exam" : clock(budget))
-    spotlight.title = done ? "Exams" : island.subject + "   ·   Until exam"
-    spotlight.digits = real > 0 ? clock(real) : island.value
+    island.value = done ? "Done" : (progress ? "In exam" : clock(net[i]))
+    spotlight.title = done ? "Exams" : island.subject + "   ·   Study time"
+    spotlight.digits = island.value
     spotlight.tint = color
     spotlight.needsDisplay = true
     island.needsDisplay = true
     for j in exams.indices {
       rows[j][0].stringValue = exams[j].name
       let left = starts[j].timeIntervalSince(now)
-      rows[j][1].stringValue = left > 0 ? clock(left) : (left > -7200 ? "In exam" : "Done")
+      rows[j][1].stringValue = left > 0 ? clock(net[j]) : (left > -7200 ? "In exam" : "Done")
       let d = calendar.dateComponents(
         [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: starts[j])
       ).day!
       rows[j][2].stringValue =
         dateFormat.string(from: starts[j]) + " · " + String(df.string(from: starts[j]).suffix(5))
-      let begin = j == 0 ? now : max(now, starts[j - 1].addingTimeInterval(7200))
-      let net = plan.budget(begin, starts[j]).0
-      rows[j][4].stringValue = left > 0 ? "Net " + clock(net) : ""
       rows[j][3].stringValue = left <= 0 ? "" : (d == 0 ? "D-Day" : "D-" + String(d))
       for (k, cell) in rows[j].enumerated() {
         let hint =
@@ -507,8 +505,6 @@ final class Countdown: NSObject, NSApplicationDelegate {
           cell.textColor = NSColor(white: 0.45, alpha: 1)
         } else if k == 1 {
           cell.textColor = urgency(left)
-        } else if k == 4 {
-          cell.textColor = NSColor(white: 0.76, alpha: 1)
         } else if k == 0 {
           cell.textColor = NSColor(white: j == i ? 1 : 0.88, alpha: 1)
         } else {

@@ -2,7 +2,7 @@
 
 **Mac 刘海上的备考倒计时** · A native macOS countdown for the study hours you still have before your next exam.
 
-刘海显示下一场考试前还能安排的学习时间。悬停展开四科考试倒计时，底部显示今天还可以学习多久。
+刘海显示下一场考试前还能安排的学习时间。悬停查看四科各自剩余的净复习时间，底部显示今天还可以学习多久。
 
 ## Demo
 
@@ -10,7 +10,7 @@
   <img src="./demo.gif" width="464" alt="StudyNotch expands to show four exams. At 13:00 the study budget pauses for lunch while the exam clocks keep ticking.">
 </p>
 
-演示使用虚拟课表和应用实际视图渲染。留意 **13:00** 这一秒，午休开始，顶部和底部的可学习时间暂停，四场考试的倒计时继续。
+演示使用虚拟课表和应用实际视图渲染。留意 **13:00** 这一秒，午休开始，当前科目的净复习时间和今天的剩余学习时间一起暂停。后续科目要等到上一场结束且进入学习时段后才开始递减。
 
 ### A soft timeline · 背景里的复习时间轴
 
@@ -40,8 +40,7 @@ The build script compiles Swift and AppKit locally, signs the app ad hoc and run
 | 显示 | 计算方式 |
 | --- | --- |
 | 刘海 | 当前时刻至最近一场开考前，落在学习时段内的总时长 |
-| Net | 该科独享的预计复习时间，从现在和上一场结束两者中较晚的时刻算至该科开考，只计学习时段，不重复分配。休息期间暂停 |
-| Until exam | 距离开考的真实时间，按累计小时、分钟、秒显示 |
+| Net study time | 该科独享的预计复习时间，从现在和上一场结束两者中较晚的时刻算至该科开考，只计学习时段，不重复分配。休息期间暂停 |
 | 柔光背景 | 颜色对应科目，位置对应复习时段。悬停科目可查看考场 |
 | D-5 / D-Day | 按北京时间的自然日计算，午夜更新 |
 | Study time left today | 今天剩余的学习时段，扣除与考试重叠的部分 |
