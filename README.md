@@ -1,7 +1,7 @@
 <h1 align="center">Study with Clawd</h1>
 <p align="center">在 Mac 上和小克一起学习。你看书，它看书。你点开下一个视频，它就去找黄色按钮。</p>
 
-https://github.com/user-attachments/assets/16eaf31a-5e30-4edd-b5fa-e1048f90b230
+https://github.com/user-attachments/assets/3cac080d-5d43-4309-a8d1-8af1b3685fb9
 
 [下载 macOS 版](https://github.com/YifanLiu-AI/StudyNotch/releases/latest) · [高清 MP4](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4) · [从源码构建](#build)
 
@@ -15,27 +15,26 @@ https://github.com/user-attachments/assets/16eaf31a-5e30-4edd-b5fa-e1048f90b230
 - **跨桌面**　切到其他全屏应用时，Focus 直接激活原来的学习应用，键盘焦点跟着回来。
 - **平时**　小克和时间共用一个胶囊。看书、敲键盘、戴耳机、冒出灵感，都是它的日常动作。
 
-[一分钟演示](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4) · [25 秒窗口实录短版](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4)
+**主片时间轴**　00:19 分心窗口出现 · 00:30 小克踩下最小化按钮 · 00:36 跨桌面切回 · 00:49 小克的 24 个动作
 
-完整影片从小克和倒计时开始。**00:19** 分心窗口出现，**00:30** 小克踩下黄色按钮，**00:36** 跟你跨桌面，**00:49** 展示 24 个动作。窗口演示由发布版 Focus 源码驱动两个原生示例窗口，实际执行系统最小化与应用激活。面板和倒计时使用示例数据。动作从应用源码导出，镜头、配乐和音效由后期加入。
+[25 秒窗口实录](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4) 中，Focus 控制两个原生示例窗口，实际执行系统最小化和应用激活。主片中的小克动作从应用源码导出，镜头、配乐和音效由后期加入。
 
-### 倒计时和工具
+## MacBook 实录 · 从刘海展开六个面板
 
+把指针停在刘海下方，再沿右侧图标移动。无需点击，面板就会随内容伸缩。移开指针，倒计时和小克重新出现。
 
-在屏幕顶端中央停留，四门考试依次展开。把指针移到右侧图标上就能切换工具。侧栏保持原位，面板下边缘随内容伸缩。移开指针后，小克和倒计时重新出现。
+https://github.com/user-attachments/assets/491a5c34-2b59-47fd-9f29-b6d8fadae213
 
-[六个面板导览](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/StudyNotch-Demo.mp4) 由应用的预览模式在 Mac 上实录。切页按脚本定时触发，课表、剪贴板和保活计时为示例。视频展示界面，未启动录音或执行窗口锁定。
+| 时间 | 面板 | 可以做什么 |
+| --- | --- | --- |
+| 00:02 | 考试倒计时 · Final exams | 查看四门考试。学习时显示净复习时间，休息时显示距开考的实际时间。 |
+| 00:05 | 保持唤醒 · Double Shot | 选择时长或拖动杯身调整时间。合盖运行需单独设置，请注意散热。 |
+| 00:09 | 录音 · OpenOats | 用磁带面板或 ⌃⌥⌘R 控制录音，点文件夹用 Typora 打开 Markdown 纪要。 |
+| 00:12 | 剪贴板 · Maccy | ⇧⌘C 搜索历史，悬停看大预览，⌘1–9 复制，右键置顶。 |
+| 00:19 | 显示器 · OpenDisplay | 分屏调节亮度和缩放。≈ 表示最接近的可用模式，选项由硬件和系统决定。 |
+| 00:22 | 专注 · Focus | 设置时长，自动最小化分心窗口，切回学习应用。可选装 Zen 网站限制。 |
 
-## 六个面板
-
-| 面板 | 用法 |
-| --- | --- |
-| Final exams | 在菜单栏沙漏中编辑考试和学习时段。学习时显示剩余净复习时间，休息时显示距离考试的实际时间。 |
-| Keep awake | 选择时长或拖动杯身。合盖运行需单独设置，请注意散热。 |
-| Recording | 用磁带面板或 ⌃⌥⌘R 控制录音。文件夹按钮打开 Markdown 纪要，支持 Typora。 |
-| Clipboard | ⇧⌘C 搜索历史，悬停预览，⌘1–9 复制，右键置顶。 |
-| Displays | 分屏调整亮度和缩放。≈ 表示最接近的可用模式。实际选项由硬件和系统决定。 |
-| Focus | 先选中工作窗口，再开启专注。自动模式可最小化分心窗口并激活原应用，跨桌面时直接切回。切回会改变键盘焦点。 |
+这段视频录自 MacBook 内屏。演示版用示例数据回放指针路径，触发应用的悬停和预览逻辑。系统录屏不包含实体刘海，片中按这台 Mac 的实测尺寸补绘了轮廓。演示只切换面板，未启动录音、修改显示设置或锁定窗口。
 
 ### 第一次使用
 
