@@ -44,6 +44,7 @@ func testPlan() {
 }
 
 func runChecks() {
+  testHover()
   let rows = Exam.sample(Date()).map { $0.fields }
   assert(Exam.parse(rows)?.count == 4)
   assert(Exam.parse(Array(rows.reversed())) == nil)
@@ -62,4 +63,29 @@ func runChecks() {
       * 3600)
   print("pass")
   exit(0)
+}
+
+func testHover() {
+  var h = HoverIntent()
+  func move(
+    _ t: Double, _ x: CGFloat, _ trigger: Bool, _ inside: Bool = false, _ drag: Bool = false
+  ) -> Bool {
+    h.update(at: t, point: CGPoint(x: x, y: 10), trigger: trigger, inside: inside, dragging: drag)
+  }
+  assert(!move(0, 0, true))
+  assert(!move(0.2, 30, true))
+  assert(!move(0.4, 60, true))
+  assert(!move(0.5, 90, false))
+  assert(!move(1, 1, true, false, true))
+  assert(!move(1.5, 1, true, false, true))
+  assert(!move(2, 1, true))
+  assert(!move(2.2, 2, true))
+  assert(move(2.4, 2, true))
+  assert(move(2.55, 3, false))
+  assert(move(2.7, 3, false, true))
+  assert(move(3.5, 4, false, true))
+  assert(move(3.9, 5, false))
+  assert(move(4.1, 6, false))
+  assert(!move(4.25, 8, false))
+  print("Pointer pass, drag, dwell, card entry and delayed exit passed")
 }

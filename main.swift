@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 
 if CommandLine.arguments.contains("--test") { runChecks() }
 let defaults = UserDefaults.standard
@@ -16,65 +17,34 @@ final class EdgePanel: NSPanel {
   }
 }
 
-final class Island: NSView {
-  var gap: CGFloat = 156
-  var subject = "Study", value = "00:00:00", tint = NSColor.systemTeal
-  var accents = [
-    NSColor(srgbRed: 0.33, green: 0.85, blue: 1, alpha: 1),
-    NSColor(srgbRed: 1, green: 0.72, blue: 0.33, alpha: 1),
-  ]
-  var wing: CGFloat { (bounds.width - gap) / 2 }
-  var tap: (() -> Void)?
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-  override func mouseDown(with event: NSEvent) { tap?() }
-  override func rightMouseDown(with event: NSEvent) {
-    if let m = menu { NSMenu.popUpContextMenu(m, with: event, for: self) }
-  }
-  override func draw(_ dirtyRect: NSRect) {
-    let w = bounds.width
-    let h = bounds.height
-    let mid = h / 2 + 0.5
-    let path = NSBezierPath()
-    path.move(to: .init(x: 0, y: h))
-    path.curve(
-      to: .init(x: 6, y: h - 6), controlPoint1: .init(x: 4, y: h),
-      controlPoint2: .init(x: 6, y: h - 2))
-    path.line(to: .init(x: 6, y: 15))
-    path.curve(
-      to: .init(x: 21, y: 0), controlPoint1: .init(x: 6, y: 5), controlPoint2: .init(x: 11, y: 0))
-    path.line(to: .init(x: w - 21, y: 0))
-    path.curve(
-      to: .init(x: w - 6, y: 15), controlPoint1: .init(x: w - 11, y: 0),
-      controlPoint2: .init(x: w - 6, y: 5))
-    path.line(to: .init(x: w - 6, y: h - 6))
-    path.curve(
-      to: .init(x: w, y: h), controlPoint1: .init(x: w - 6, y: h - 2),
-      controlPoint2: .init(x: w - 4, y: h))
-    path.close()
-    NSColor.black.setFill()
-    path.fill()
-    for i in 0...1 {
-      let text = NSMutableAttributedString()
-      func add(_ s: String, _ size: CGFloat, _ c: NSColor, _ weight: NSFont.Weight) {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
-        text.append(NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: c]))
-      }
-      if i == 0 {
-        add(subject, subject.count > 7 ? 11.5 : 13, tint, .semibold)
-      } else if value.contains(":") {
-        add(String(value.dropLast(3)), 14, .white, .semibold)
-        add(String(value.suffix(3)), 14, NSColor(white: 0.68, alpha: 1), .medium)
+struct HoverIntent {
+  var entered: TimeInterval?
+  var exited: TimeInterval?
+  var anchor = CGPoint.zero
+  var expanded = false
+  mutating func update(
+    at t: TimeInterval, point p: CGPoint, trigger: Bool, inside: Bool, dragging: Bool
+  ) -> Bool {
+    if expanded {
+      if inside || trigger {
+        exited = nil
+      } else if let exit = exited {
+        if t - exit >= 0.30 { self = HoverIntent() }
       } else {
-        add(value, 12, .white, .medium)
+        exited = t
       }
-      let center = (i == 0 ? wing / 2 + 4 : w - wing / 2 - 4)
-      text.draw(
-        at: .init(
-          x: (center - text.size().width / 2).rounded(), y: (mid - text.size().height / 2).rounded()
-        ))
+    } else if !trigger || dragging {
+      entered = nil
+    } else if entered == nil || hypot(p.x - anchor.x, p.y - anchor.y) > 7 {
+      anchor = p
+      entered = t
+    } else if t - (entered ?? t) >= 0.35 {
+      expanded = true
     }
+    return expanded
   }
 }
+
 let palette = [0x68DEFF, 0xFFC078, 0xB19BFF, 0x71E5B8].map { value in
   NSColor(
     srgbRed: CGFloat(value >> 16) / 255, green: CGFloat((value >> 8) & 255) / 255,
@@ -136,43 +106,214 @@ final class Artwork: NSView {
   }
 }
 
-/// The horizontal scale represents elapsed time. Labels count only study blocks.
+/// A custom fixed-width face. Outlines use a 30 by 46 grid with clipped corners.
 final class SpotlightClock: NSView {
-  var title = "", digits = ""
-  var tint: NSColor = .white
-  override func draw(_ dirtyRect: NSRect) {
-    let shape = NSBezierPath(
-      roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 19, yRadius: 19)
-    NSColor(srgbRed: 0.055, green: 0.065, blue: 0.09, alpha: 0.95).setFill()
-    shape.fill()
-    tint.withAlphaComponent(0.36).setStroke()
-    shape.stroke()
-    let text = NSAttributedString(
-      string: title,
-      attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: tint])
-    text.draw(at: NSPoint(x: (bounds.width - text.size().width) / 2, y: 54))
-    let size: CGFloat = digits.count > 9 ? 29 : 35
-    let value = NSAttributedString(
-      string: digits,
-      attributes: [
-        .font: NSFont.monospacedDigitSystemFont(ofSize: size, weight: .medium),
-        .foregroundColor: NSColor.white,
+  var style = (defaults.object(forKey: "dialStyleV3") as? Int ?? 1) {
+    didSet { needsDisplay = true }
+  }
+  var lightBackground = false { didSet { if oldValue != lightBackground { needsDisplay = true } } }
+  var previous = ""
+  var start = 0.0
+  var animation: Timer?
+  var digits = "00:00:00" {
+    didSet {
+      guard digits != oldValue else { return }
+      previous = oldValue
+      needsDisplay = true
+      animation?.invalidate()
+      start = 0
+      guard style < 2, window?.isVisible == true, oldValue.count == digits.count,
+        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      else { return }
+      start = ProcessInfo.processInfo.systemUptime
+      let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] timer in
+        guard let self = self else {
+          timer.invalidate()
+          return
+        }
+        self.needsDisplay = true
+        if ProcessInfo.processInfo.systemUptime - self.start >= 0.28 {
+          timer.invalidate()
+          self.start = 0
+        }
+      }
+      animation = timer
+      RunLoop.main.add(timer, forMode: .common)
+    }
+  }
+  static func light(_ brightness: Double, wasLight: Bool) -> Bool {
+    brightness > (wasLight ? 0.46 : 0.58)
+  }
+  static func rgb(_ value: Int) -> NSColor {
+    NSColor(
+      srgbRed: CGFloat(value >> 16) / 255, green: CGFloat((value >> 8) & 255) / 255,
+      blue: CGFloat(value & 255) / 255, alpha: 1)
+  }
+  func glyph(_ char: Character) -> NSBezierPath {
+    let path = NSBezierPath()
+    path.windingRule = .evenOdd
+    func polygon(_ points: [Int]) {
+      for n in stride(from: 0, to: points.count, by: 2) {
+        let point = NSPoint(x: points[n], y: 46 - points[n + 1])
+        if n == 0 { path.move(to: point) } else { path.line(to: point) }
+      }
+      path.close()
+    }
+    func outer() { polygon([4, 0, 26, 0, 30, 4, 30, 42, 26, 46, 4, 46, 0, 42, 0, 4]) }
+    func hole(_ y: Int, _ bottom: Int) {
+      polygon([
+        8, y, 22, y, 23, y + 1, 23, bottom - 1, 22, bottom, 8, bottom, 7, bottom - 1, 7, y + 1,
       ])
-    value.draw(at: NSPoint(x: (bounds.width - value.size().width) / 2, y: 9))
+    }
+    switch char {
+    case "0":
+      outer()
+      hole(6, 40)
+    case "1":
+      polygon([5, 7, 14, 0, 20, 0, 20, 40, 28, 40, 28, 46, 3, 46, 3, 40, 13, 40, 13, 9, 5, 14])
+    case "2":
+      polygon([
+        0, 4, 4, 0, 26, 0, 30, 4, 30, 22, 26, 26, 7, 26, 7, 40, 30, 40, 30, 46, 0, 46, 0, 24, 4, 20,
+        23, 20, 23, 6, 7, 6, 7, 12, 0, 12,
+      ])
+    case "3":
+      polygon([
+        0, 4, 4, 0, 26, 0, 30, 4, 30, 19, 26, 23, 30, 27, 30, 42, 26, 46, 4, 46, 0, 42, 0, 34, 7,
+        34, 7, 40, 23, 40, 23, 26, 9, 26, 9, 20, 23, 20, 23, 6, 7, 6, 7, 12, 0, 12,
+      ])
+    case "4":
+      polygon([
+        0, 0, 7, 0, 7, 26, 20, 26, 20, 0, 27, 0, 27, 26, 30, 26, 30, 32, 27, 32, 27, 46, 20, 46, 20,
+        32, 0, 32,
+      ])
+    case "5":
+      polygon([
+        0, 0, 30, 0, 30, 6, 7, 6, 7, 20, 26, 20, 30, 24, 30, 42, 26, 46, 4, 46, 0, 42, 0, 34, 7, 34,
+        7, 40, 23, 40, 23, 26, 0, 26,
+      ])
+    case "6":
+      polygon([
+        4, 0, 26, 0, 30, 4, 30, 11, 23, 11, 23, 6, 7, 6, 7, 20, 26, 20, 30, 24, 30, 42, 26, 46, 4,
+        46, 0, 42, 0, 4,
+      ])
+      hole(26, 40)
+    case "7": polygon([0, 0, 30, 0, 30, 6, 15, 46, 7, 46, 23, 6, 7, 6, 7, 12, 0, 12])
+    case "8":
+      outer()
+      hole(6, 20)
+      hole(26, 40)
+    case "9":
+      polygon([
+        4, 0, 26, 0, 30, 4, 30, 42, 26, 46, 4, 46, 0, 42, 0, 35, 7, 35, 7, 40, 23, 40, 23, 26, 4,
+        26, 0, 22, 0, 4,
+      ])
+      hole(6, 20)
+    default: break
+    }
+    return path
+  }
+  override func draw(_ dirtyRect: NSRect) {
+    NSColor.clear.setFill()
+    bounds.fill(using: .copy)
+    let red = style == 1 || style == 3
+    let light = lightBackground
+    let metal = Self.rgb(light ? (red ? 0xA72921 : 0x774021) : (red ? 0xFF6855 : 0xEDB982))
+    let paper = Self.rgb(light ? (red ? 0xFCE9E2 : 0xF6ECD9) : (red ? 0x231B1C : 0x231F1C))
+    let chars = Array(digits)
+    let old = Array(previous)
+    let count = chars.count - 2
+    let scale = min(1, (bounds.width - 12) / CGFloat(count * 42 + 24))
+    let ctx = NSGraphicsContext.current!.cgContext
+    ctx.saveGState()
+    ctx.translateBy(x: bounds.midX - CGFloat(count * 42 + 24) * scale / 2, y: bounds.midY)
+    ctx.scaleBy(x: scale, y: scale)
+    let phase = start == 0 ? 1 : min(1, (ProcessInfo.processInfo.systemUptime - start) / 0.28)
+    var x: CGFloat = 0
+    for (index, char) in chars.enumerated() {
+      if char == ":" {
+        metal.setFill()
+        for y in [-10, 6] {
+          NSBezierPath(
+            roundedRect: NSRect(x: x + 4, y: CGFloat(y), width: 4, height: 4), xRadius: 0.8,
+            yRadius: 0.8
+          ).fill()
+        }
+        x += 12
+        continue
+      }
+      ctx.saveGState()
+      ctx.translateBy(x: x + 6, y: 0)
+      let rect = NSRect(x: -4.5, y: -31, width: 39, height: 62)
+      if style < 2 {
+        let tile = NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4)
+        ctx.saveGState()
+        ctx.setShadow(
+          offset: CGSize(width: 0, height: -1), blur: 3,
+          color: NSColor.black.withAlphaComponent(0.35).cgColor)
+        paper.setFill()
+        tile.fill()
+        ctx.restoreGState()
+        NSColor.white.withAlphaComponent(light ? 0.25 : 0.08).setStroke()
+        tile.lineWidth = 0.6
+        tile.stroke()
+      }
+      func half(_ digit: Character, _ upper: Bool, _ factor: CGFloat = 1) {
+        if factor < 0.02 { return }
+        ctx.saveGState()
+        ctx.scaleBy(x: 1, y: factor)
+        let halfRect = NSRect(x: -4.5, y: upper ? 0 : -31, width: 39, height: 31)
+        ctx.clip(to: halfRect)
+        if style < 2 {
+          let tile = NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4)
+          paper.setFill()
+          tile.fill()
+          NSColor.white.withAlphaComponent(upper ? 0.052 : 0.008).setFill()
+          tile.fill()
+        }
+        ctx.translateBy(x: 0, y: -23)
+        let path = glyph(digit)
+        if style >= 2 {
+          NSColor(white: light ? 1 : 0, alpha: 0.65).setStroke()
+          path.lineWidth = 1.4
+          path.stroke()
+        }
+        metal.setFill()
+        path.fill()
+        if factor < 1 {
+          NSColor.black.withAlphaComponent(0.38 * (1 - factor)).setFill()
+          NSRect(x: -4, y: -8, width: 38, height: 62).fill()
+        }
+        ctx.restoreGState()
+      }
+      if phase < 1 && old.count == chars.count && old[index] != char && style < 2 {
+        half(char, true)
+        half(old[index], false)
+        let f = CGFloat(cos(phase * Double.pi))
+        if f > 0 { half(old[index], true, f) } else { half(char, false, -f) }
+      } else {
+        half(char, true)
+        half(char, false)
+      }
+      if style < 2 {
+        NSColor.black.withAlphaComponent(light ? 0.42 : 0.85).setFill()
+        NSRect(x: -4.5, y: -0.6, width: 39, height: 1.2).fill()
+      }
+      ctx.restoreGState()
+      x += 42
+    }
+    ctx.restoreGState()
   }
   static func shouldHide(_ pt: NSPoint, _ frame: NSRect, _ hidden: Bool) -> Bool {
-    let margin: CGFloat = hidden ? 50 : 28
+    let margin: CGFloat = hidden ? 30 : 15
     return frame.insetBy(dx: -margin, dy: -margin).contains(pt)
   }
 }
 
 final class Countdown: NSObject, NSApplicationDelegate {
-  var bar: NSPanel!
-  let island = Island(frame: NSRect(x: 0, y: 0, width: 292, height: 29))
   var win: NSPanel!
   var item: NSStatusItem!
   var timer: Timer?
-  let spotlight = SpotlightClock(frame: NSRect(x: 0, y: 0, width: 208, height: 82))
+  let spotlight = SpotlightClock(frame: NSRect(x: 0, y: 0, width: 196, height: 50))
   var overlay: NSPanel!
 
   var evading = false
@@ -191,73 +332,187 @@ final class Countdown: NSObject, NSApplicationDelegate {
     overlay.hasShadow = false
     overlay.contentView = spotlight
   }
+  var sampler: Timer?
+  var reading = false
+  var captureFilter: SCContentFilter?
+  var captureID: CGDirectDisplayID?
+  @MainActor @objc func enableAdaptation() {
+    if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
+    defaults.set(true, forKey: "automaticInk")
+    sampleBackdrop()
+  }
+  @MainActor func sampleBackdrop() {
+    guard defaults.bool(forKey: "automaticInk"), CGPreflightScreenCaptureAccess(),
+      !reading, overlay.isVisible, !evading,
+      let display = overlay.screen,
+      let id = display.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+        as? CGDirectDisplayID
+    else { return }
+    reading = true
+    let frame = overlay.frame
+    let origin = CGPoint(x: frame.minX - display.frame.minX, y: display.frame.maxY - frame.maxY)
+    Task { @MainActor in
+      defer { reading = false }
+      do {
+        if captureFilter == nil || id != captureID {
+          let content = try await SCShareableContent.excludingDesktopWindows(
+            false, onScreenWindowsOnly: true)
+          guard let screen = content.displays.first(where: { $0.displayID == id }),
+            let own = content.applications.first(where: {
+              $0.processID == ProcessInfo.processInfo.processIdentifier
+            })
+          else { return }
+          captureFilter = SCContentFilter(
+            display: screen, excludingApplications: [own], exceptingWindows: [])
+          captureID = id
+        }
+        guard let filter = captureFilter else { return }
+        let config = SCStreamConfiguration()
+        config.sourceRect = CGRect(origin: origin, size: frame.size)
+        config.width = 32
+        config.height = 10
+        config.showsCursor = false
+        let image = try await SCScreenshotManager.captureImage(
+          contentFilter: filter, configuration: config)
+        guard
+          let context = CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return }
+        let brightness =
+          (Double(bytes[0]) * 0.2126 + Double(bytes[1]) * 0.7152 + Double(bytes[2]) * 0.0722) / 255
+        if defaults.bool(forKey: "automaticInk") {
+          if !defaults.bool(forKey: "contrastSampleVerified") {
+            defaults.set(true, forKey: "contrastSampleVerified")
+          }
+          spotlight.lightBackground = SpotlightClock.light(
+            brightness, wasLight: spotlight.lightBackground)
+        }
+      } catch { captureFilter = nil }
+    }
+  }
+  @objc func chooseDisplay(_ sender: NSMenuItem) {
+    if sender.tag < 4 {
+      spotlight.style = sender.tag
+      defaults.set(sender.tag, forKey: "dialStyleV3")
+    } else {
+      defaults.set(false, forKey: "automaticInk")
+      spotlight.lightBackground = sender.tag == 5
+      defaults.set(spotlight.lightBackground, forKey: "paleDial")
+    }
+  }
+  @objc func chooseSize(_ sender: NSMenuItem) {
+    defaults.set(sender.tag, forKey: "dialSize")
+    sender.menu?.items.forEach { $0.state = $0.tag == sender.tag ? .on : .off }
+    home()
+  }
+  @objc func chooseCorner(_ sender: NSMenuItem) {
+    defaults.set(sender.tag, forKey: "dialPosition")
+    sender.menu?.items.forEach { $0.state = $0.tag == sender.tag ? .on : .off }
+    home()
+  }
+  func addStyles(_ menu: NSMenu) {
+    for (key, title, choices, action) in [
+      ("dialSize", "Clock Size", ["Small", "Medium", "Large"], #selector(chooseSize(_:))),
+      (
+        "dialPosition", "Clock Position", ["Top Center", "Top Right", "Bottom Right"],
+        #selector(chooseCorner(_:))
+      ),
+    ] {
+      let sub = NSMenu(title: title)
+      menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = sub
+      for (k, name) in choices.enumerated() {
+        let opt = sub.addItem(withTitle: name, action: action, keyEquivalent: "")
+        opt.target = self
+        opt.tag = k
+        opt.state = defaults.integer(forKey: key) == k ? .on : .off
+      }
+    }
+    for (index, titles) in [
+      ["Antique Bronze", "Vermilion", "Bronze · No tiles", "Vermilion · No tiles"],
+      ["For dark backgrounds", "For light backgrounds"],
+    ].enumerated() {
+      let name = index == 0 ? "Clock Style" : "Clock Contrast"
+      let sub = NSMenu(title: name)
+      menu.addItem(withTitle: name, action: nil, keyEquivalent: "").submenu = sub
+      if index == 1 {
+        sub.addItem(
+          withTitle: "Auto · Screen Access…", action: #selector(enableAdaptation), keyEquivalent: ""
+        ).target = self
+      }
+      for (k, title) in titles.enumerated() {
+        let opt = sub.addItem(
+          withTitle: title, action: #selector(chooseDisplay(_:)), keyEquivalent: "")
+        opt.target = self
+        opt.tag = index * 4 + k
+      }
+    }
+  }
   @objc func toggleClock() {
     defaults.set(!defaults.bool(forKey: "hideClock"), forKey: "hideClock")
     syncClock()
   }
+  var notch = NSRect.zero
+  var hover = HoverIntent()
+  var follow: Timer?
+  var pinned = false
+
   func syncClock() {
-    if bar.isVisible && !defaults.bool(forKey: "hideClock") {
-      evading = SpotlightClock.shouldHide(NSEvent.mouseLocation, overlay.frame, false)
+    if !defaults.bool(forKey: "hideClock") {
+      evading =
+        win.isVisible || SpotlightClock.shouldHide(NSEvent.mouseLocation, overlay.frame, false)
       overlay.alphaValue = evading ? 0 : 1
       overlay.orderFrontRegardless()
     } else {
       overlay.orderOut(nil)
     }
   }
-  func avoidPointer() {
-    guard overlay.isVisible else { return }
-    let hide = SpotlightClock.shouldHide(NSEvent.mouseLocation, overlay.frame, evading)
+  func observePointer() {
+    let p = NSEvent.mouseLocation
+    let floating = !defaults.bool(forKey: "hideClock")
+    let overClock = floating && overlay.frame.insetBy(dx: 5, dy: 3).contains(p)
+    let trigger = notch.contains(p) || overClock
+    let previous = hover.expanded
+    let opened = hover.update(
+      at: ProcessInfo.processInfo.systemUptime, point: p, trigger: trigger,
+      inside: win.frame.insetBy(dx: -10, dy: -12).contains(p),
+      dragging: NSEvent.pressedMouseButtons != 0)
+    if !pinned && opened != previous {
+      if opened {
+        alignCard(atClock: overClock)
+        win.alphaValue = 0
+        win.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+          ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.14
+          win.animator().alphaValue = 1
+        }
+      } else {
+        win.orderOut(nil)
+      }
+    }
+    guard floating else { return }
+    let hide = win.isVisible || SpotlightClock.shouldHide(p, overlay.frame, evading)
     if hide != evading {
       evading = hide
       NSAnimationContext.runAnimationGroup { ctx in
-        ctx.duration = hide ? 0.07 : 0.2
+        ctx.duration = hide ? 0.07 : 0.18
         overlay.animator().alphaValue = hide ? 0 : 1
       }
     }
   }
-  var follow: Timer?
-  var hoverStart: TimeInterval?
-  var peek = false
-  var away = false
-  var docked = true
-
-  @objc func placement() {
-    defaults.set(!defaults.bool(forKey: "below"), forKey: "below")
-    home()
-  }
-  func avoidMenu() {
-    guard bar.isVisible, docked else { return }
-    let pt = NSEvent.mouseLocation
-    let overCenter =
-      abs(pt.x - bar.frame.midX) < island.gap / 2 && pt.y >= bar.frame.minY - 2
-      && pt.y <= bar.frame.maxY
-    if overCenter && !win.isVisible {
-      let now = ProcessInfo.processInfo.systemUptime
-      if let start = hoverStart {
-        if now - start > 0.32 {
-          peek = true
-          win.orderFrontRegardless()
-        }
-      } else {
-        hoverStart = now
-      }
-    } else {
-      hoverStart = nil
-    }
-    if peek && !overCenter && !win.frame.insetBy(dx: -8, dy: -10).contains(pt) {
-      peek = false
-      win.orderOut(nil)
-    }
-    let shouldFade =
-      bar.frame.insetBy(dx: -24, dy: -3).contains(pt)
-      && abs(pt.x - bar.frame.midX) > island.gap / 2 - 2
-    if away != shouldFade {
-      away = shouldFade
-      NSAnimationContext.runAnimationGroup { ctx in
-        ctx.duration = away ? 0.09 : 0.18
-        bar.animator().alphaValue = away ? 0 : 1
-      }
-    }
+  func alignCard(atClock: Bool) {
+    guard let screen = overlay.screen ?? NSScreen.main else { return }
+    let area = screen.visibleFrame
+    let center = atClock ? overlay.frame.midX : notch.midX
+    let x = min(area.maxX - win.frame.width - 8, max(area.minX + 8, center - win.frame.width / 2))
+    let y =
+      atClock && overlay.frame.midY < area.midY
+      ? overlay.frame.minY + win.frame.height : area.maxY - 4
+    win.setFrameTopLeftPoint(NSPoint(x: x, y: y))
   }
   func label(_ s: String, _ x: Int, _ y: Int, _ w: Int, _ sz: CGFloat, _ weight: NSFont.Weight)
     -> NSTextField
@@ -282,10 +537,10 @@ final class Countdown: NSObject, NSApplicationDelegate {
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.button?.image = NSImage(
       systemSymbolName: "hourglass", accessibilityDescription: "Exam Countdown")
-    defaults.register(defaults: ["hideClock": true])
+    defaults.register(defaults: ["hideClock": false, "dialSize": 1])
     let menu = NSMenu()
     for (title, act) in [
-      ("Show / Hide Countdown", #selector(toggle)), ("Switch Placement", #selector(placement)),
+
       ("Show / Hide Floating Clock", #selector(toggleClock)),
       ("Study Schedule…", #selector(editPlan)), ("Edit Exams…", #selector(edit)),
       ("Exam Details", #selector(details)), ("Quit Countdown", #selector(quit)),
@@ -293,25 +548,26 @@ final class Countdown: NSObject, NSApplicationDelegate {
       let m = menu.addItem(withTitle: title, action: act, keyEquivalent: "")
       m.target = self
     }
+    addStyles(menu)
     item.menu = menu
-    bar = EdgePanel(
-      contentRect: island.bounds, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-      defer: false)
-    bar.isOpaque = false
-    bar.backgroundColor = .clear
-    bar.hidesOnDeactivate = false
-    bar.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-    bar.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-    bar.hasShadow = false
-    bar.isReleasedWhenClosed = false
-    bar.contentView = island
-    island.menu = menu.copy() as? NSMenu
-    island.tap = { [weak self] in self?.details() }
-    bar.title = "Exams"
+    if CommandLine.arguments.contains("--check-auto") {
+      defaults.set(false, forKey: "contrastSampleVerified")
+    }
     installClock()
+    spotlight.lightBackground = defaults.bool(forKey: "paleDial")
+    if defaults.bool(forKey: "automaticInk") && !CGPreflightScreenCaptureAccess() {
+      spotlight.lightBackground =
+        NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) != .darkAqua
+    }
+    if CommandLine.arguments.contains("--request-auto") {
+      defaults.set(false, forKey: "contrastSampleVerified")
+      DispatchQueue.main.async { [weak self] in self?.enableAdaptation() }
+    }
+    sampler = Timer.scheduledTimer(withTimeInterval: 0.65, repeats: true) { [weak self] _ in
+      Task { @MainActor in self?.sampleBackdrop() }
+    }
     follow = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
-      self?.avoidPointer()
-      self?.avoidMenu()
+      self?.observePointer()
     }
     follow?.tolerance = 0.008
     win = NSPanel(
@@ -319,7 +575,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     win.isOpaque = false
     win.backgroundColor = .clear
-    win.isMovableByWindowBackground = true
+    win.isMovableByWindowBackground = false
     win.hidesOnDeactivate = false
     win.level = .statusBar
     win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -337,7 +593,6 @@ final class Countdown: NSObject, NSApplicationDelegate {
     makeCard(bg)
     home()
     refresh()
-    bar.orderFrontRegardless()
     syncClock()
     NotificationCenter.default.addObserver(
       self, selector: #selector(home), name: NSApplication.didChangeScreenParametersNotification,
@@ -354,46 +609,43 @@ final class Countdown: NSObject, NSApplicationDelegate {
   @objc func home() {
     guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
     else { return }
-    overlay.setFrameTopLeftPoint(
-      NSPoint(x: screen.visibleFrame.maxX - 226, y: screen.visibleFrame.maxY - 22))
-    docked = screen.safeAreaInsets.top > 0 && !defaults.bool(forKey: "below")
-    let x = screen.frame.midX
-    let y = screen.frame.maxY - max(screen.safeAreaInsets.top, NSStatusBar.system.thickness)
-    let gap = (screen.auxiliaryTopRightArea?.minX ?? x) - (screen.auxiliaryTopLeftArea?.maxX ?? x)
-    island.gap = docked ? max(156, gap) : 0
-    let size = NSSize(width: 184 + island.gap, height: docked ? screen.safeAreaInsets.top + 1 : 28)
-    let top = docked ? screen.frame.maxY : y
-    bar.setFrame(
-      NSRect(x: x - size.width / 2, y: top - size.height, width: size.width, height: size.height),
-      display: true)
-    island.frame = NSRect(origin: .zero, size: size)
-    bar.ignoresMouseEvents = docked
-    away = false
-    bar.alphaValue = 1
-    avoidMenu()
-    win.setFrameTopLeftPoint(NSPoint(x: x - 184, y: top - size.height - 5))
+    captureFilter = nil
+    let gap =
+      (screen.auxiliaryTopRightArea?.minX ?? screen.frame.midX)
+      - (screen.auxiliaryTopLeftArea?.maxX ?? screen.frame.midX)
+    let h = max(screen.safeAreaInsets.top, NSStatusBar.system.thickness)
+    let width = gap > 0 ? gap : 130
+    notch = NSRect(
+      x: screen.frame.midX - width / 2, y: screen.frame.maxY - h - 5, width: width, height: h + 5)
+    let clockSize = [
+      NSSize(width: 156, height: 42), NSSize(width: 196, height: 50),
+      NSSize(width: 252, height: 66),
+    ][defaults.integer(forKey: "dialSize")]
+    let position = defaults.integer(forKey: "dialPosition")
+    let left =
+      position == 0
+      ? notch.midX - clockSize.width / 2 : screen.visibleFrame.maxX - clockSize.width - 14
+    let base = position == 2 ? screen.visibleFrame.minY + 14 : notch.minY - clockSize.height + 5
+    overlay.setFrame(
+      NSRect(origin: NSPoint(x: left.rounded(), y: base.rounded()), size: clockSize), display: true)
+    spotlight.frame = NSRect(origin: .zero, size: clockSize)
+    spotlight.needsDisplay = true
+    alignCard(atClock: false)
+    hover = HoverIntent()
+    if !pinned { win.orderOut(nil) }
   }
   @objc func details() {
-    peek = false
+    hover = HoverIntent()
     if win.isVisible {
+      pinned = false
       win.orderOut(nil)
     } else {
-      home()
-      bar.orderFrontRegardless()
-      syncClock()
+      pinned = true
+      alignCard(atClock: false)
+      win.alphaValue = 1
       win.orderFrontRegardless()
     }
-  }
-  @objc func toggle() {
-    if bar.isVisible {
-      bar.orderOut(nil)
-      syncClock()
-      win.orderOut(nil)
-    } else {
-      home()
-      bar.orderFrontRegardless()
-      syncClock()
-    }
+    syncClock()
   }
   @objc func quit() { NSApp.terminate(nil) }
   var plan = Plan(defaults.stringArray(forKey: "libraryPlan") ?? basePlan) ?? Plan(basePlan)!
@@ -470,22 +722,11 @@ final class Countdown: NSObject, NSApplicationDelegate {
     art.update(now, starts)
     today.stringValue = clock(studyToday(now, starts))
     let i = current(now, starts)
-    let real = starts[i].timeIntervalSince(now)
     let net = starts.indices.map { j in
       let begin = j == 0 ? now : max(now, starts[j - 1].addingTimeInterval(7200))
       return plan.budget(begin, starts[j]).0
     }
-    let done = real <= -7200
-    let progress = real <= 0 && !done
-    let color: NSColor = done ? .systemGreen : urgency(real)
-    island.tint = color
-    island.subject = done ? "Exams" : exams[i].short
-    island.value = done ? "Done" : (progress ? "In exam" : clock(net[i]))
-    spotlight.title = done ? "Exams" : island.subject + "   ·   Study time"
-    spotlight.digits = island.value
-    spotlight.tint = color
-    spotlight.needsDisplay = true
-    island.needsDisplay = true
+    spotlight.digits = clock(net[i])
     for j in exams.indices {
       rows[j][0].stringValue = exams[j].name
       let left = starts[j].timeIntervalSince(now)
@@ -517,7 +758,9 @@ final class Countdown: NSObject, NSApplicationDelegate {
       + String(df.string(from: exams[i].start).suffix(5)) + " · " + exams[i].room
   }
   @objc func editPlan() {
-    peek = false
+    hover = HoverIntent()
+    pinned = false
+    win.orderOut(nil)
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
     a.messageText = "Daily study schedule"
@@ -567,7 +810,9 @@ final class Countdown: NSObject, NSApplicationDelegate {
   }
 
   @objc func edit() {
-    peek = false
+    hover = HoverIntent()
+    pinned = false
+    win.orderOut(nil)
     NSApp.activate(ignoringOtherApps: true)
     let alert = NSAlert()
     alert.messageText = "Edit Exams"

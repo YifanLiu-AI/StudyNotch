@@ -2,12 +2,12 @@
 
 **Mac 刘海上的备考倒计时** · A native macOS countdown for the study hours you still have before your next exam.
 
-刘海显示下一场考试前还能安排的学习时间。悬停查看四科各自剩余的净复习时间，底部显示今天还可以学习多久。
+刘海正下方的朱红翻页钟显示下一场考试前还能安排的学习时间。悬停查看四科各自剩余的净复习时间，底部显示今天还可以学习多久。
 
 ## Demo
 
 <p align="center">
-  <img src="./demo.gif" width="464" alt="StudyNotch expands to show four exams. At 13:00 the study budget pauses for lunch while the exam clocks keep ticking.">
+  <img src="./demo.gif" width="464" alt="The vermilion flip clock expands into four net study times. At 13:00 the active timer pauses for lunch.">
 </p>
 
 演示使用虚拟课表和应用实际视图渲染。留意 **13:00** 这一秒，午休开始，当前科目的净复习时间和今天的剩余学习时间一起暂停。后续科目要等到上一场结束且进入学习时段后才开始递减。
@@ -33,19 +33,24 @@ The build script compiles Swift and AppKit locally, signs the app ad hoc and run
 
 1. 点击菜单栏沙漏，选择 **Edit Exams…**。首次启动会生成四门示例课。按时间先后填写课程、简写、开考时间和考场。时间格式为 `YYYY-MM-DD HH:mm`。
 2. 选择 **Study Schedule…** 设置每天的学习时段。默认 11:00–13:00、14:00–19:00 和 20:00–22:00，共 9 小时。最多支持五段，按顺序填写且不能重叠。
-3. 鼠标移到刘海中央展开详情。悬停科目查看考场。没有刘海时点击顶部浮窗，或通过 **Exam Details** 查看。
-4. **Show / Hide Floating Clock** 可开启右上角的独立大号倒计时（默认关闭）。鼠标靠近时自动淡出，移开时恢复，点击始终穿透。
-5. 用 **Switch Placement** 切换到刘海下方。**Show / Hide Countdown** 可暂时隐藏倒计时。
+3. 在刘海中央或翻页钟上停留 0.35 秒展开详情。移动到卡片内可以继续查看，离开 0.3 秒后收起。快速经过或拖动不会触发展开。
+4. **Clock Style** 可选择古铜或朱红，每种都有翻页和透明无底两种样式。**Clock Size** 可调整大小，**Clock Position** 可选顶部居中、右上角、右下角。
+5. **Show / Hide Floating Clock** 可隐藏或显示纯数字倒计时（默认开启，显示当前科目剩余的净复习时间）。鼠标靠近时自动淡出，移开时恢复，点击始终穿透。
+6. 用 **Exam Details** 手动打开或关闭详情。
 
 | 显示 | 计算方式 |
 | --- | --- |
-| 刘海 | 当前时刻至最近一场开考前，落在学习时段内的总时长 |
+| 刘海下方的翻页钟 | 当前时刻至最近一场开考前，落在学习时段内的总时长 |
 | Net study time | 该科独享的预计复习时间，从现在和上一场结束两者中较晚的时刻算至该科开考，只计学习时段，不重复分配。休息期间暂停 |
 | 柔光背景 | 颜色对应科目，位置对应复习时段。悬停科目可查看考场 |
 | D-5 / D-Day | 按北京时间的自然日计算，午夜更新 |
 | Study time left today | 今天剩余的学习时段，扣除与考试重叠的部分 |
 
-蓝色表示超过 48 小时，橙色表示剩余 24 至 48 小时，红色表示不超过 24 小时。学习时长是按计划估算的可用时间，应用不会监测你是否在学习。
+颜色按距离开考的实际时间变化。蓝色表示超过 48 小时，橙色表示剩余 24 至 48 小时，红色表示不超过 24 小时。学习时长是按计划估算的可用时间，应用不会监测你是否在学习。
+
+## Contrast
+
+**Clock Contrast** 默认采用固定配色。选择 Auto 时，macOS 会要求屏幕录制权限。授权后，应用使用 ScreenCaptureKit 在悬浮窗显示期间采样其下方的小区域，排除自己的窗口，仅在内存中计算平均亮度。画面不保存也不上传。选择固定配色可停止采样。
 
 ## Scope & privacy
 
