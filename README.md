@@ -1,13 +1,9 @@
 <h1 align="center">Study with Clawd</h1>
 <p align="center">在 Mac 上和小克一起学习。你看书，它看书。你点开下一个视频，它就去找黄色按钮。</p>
 
-<p align="center">
-  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4">▶ 观看一分钟有声演示</a> ·
-  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/latest">下载 StudyNotch</a> ·
-  <a href="#build">从源码构建</a>
-</p>
+https://github.com/user-attachments/assets/16eaf31a-5e30-4edd-b5fa-e1048f90b230
 
-<p align="center"><a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4"><img src="Docs/Study-with-Clawd.gif" width="640" alt="小克从倒计时胶囊出发，在视频窗口顶端连跳六次，踩中黄色最小化按钮，回到复习页"></a></p>
+[下载 macOS 版](https://github.com/YifanLiu-AI/StudyNotch/releases/latest) · [高清 MP4](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4) · [从源码构建](#build)
 
 **StudyNotch** is a native macOS countdown with a study companion. Clawd hops onto a distracting window, taps Minimize and brings your study session back into focus.
 
