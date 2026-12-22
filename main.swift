@@ -106,7 +106,7 @@ final class Artwork: NSView {
     ctx.saveGState()
     ctx.translateBy(x: rect.midX, y: rect.midY)
     ctx.scaleBy(x: rect.width * 0.66 + 39, y: rect.height * 1.17)
-    let colors = [0.175, 0.115, 0.038, 0.0].map { tint.withAlphaComponent($0).cgColor }
+    let colors = [0.068, 0.041, 0.016, 0.0].map { tint.withAlphaComponent($0).cgColor }
     let gradient = CGGradient(
       colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray,
       locations: [0, 0.38, 0.7, 1])!
@@ -117,7 +117,7 @@ final class Artwork: NSView {
   override func draw(_ dirtyRect: NSRect) {
     let shape = NSBezierPath(roundedRect: bounds, xRadius: 22, yRadius: 22)
     shape.addClip()
-    NSColor(srgbRed: 0.065, green: 0.072, blue: 0.096, alpha: 0.84).setFill()
+    NSColor(srgbRed: 0.065, green: 0.072, blue: 0.096, alpha: 0.92).setFill()
     bounds.fill()
     for (j, band) in bands.enumerated() { paintBand(band, palette[j]) }
     NSColor(white: 1, alpha: 0.11).setFill()
@@ -448,9 +448,11 @@ final class Countdown: NSObject, NSApplicationDelegate {
       let row = [
         label(exams[j].name, 54, y + 7, 186, 12.5, .medium),
         label("", 241, y + 7, 108, 14, .semibold),
-        label("", 54, y - 11, 186, 11, .regular),
-        label("", 241, y - 11, 108, 11, .medium),
+        label("", 54, y - 11, 138, 11, .regular),
+        label("", 305, y - 11, 44, 11, .medium),
+        label("", 195, y - 11, 108, 11, .medium),
       ]
+      row[4].font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
       row[3].alignment = .right
       row[1].alignment = .right
       row[1].font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
@@ -492,6 +494,9 @@ final class Countdown: NSObject, NSApplicationDelegate {
       ).day!
       rows[j][2].stringValue =
         dateFormat.string(from: starts[j]) + " · " + String(df.string(from: starts[j]).suffix(5))
+      let begin = j == 0 ? now : max(now, starts[j - 1].addingTimeInterval(7200))
+      let net = plan.budget(begin, starts[j]).0
+      rows[j][4].stringValue = left > 0 ? "Net " + clock(net) : ""
       rows[j][3].stringValue = left <= 0 ? "" : (d == 0 ? "D-Day" : "D-" + String(d))
       for (k, cell) in rows[j].enumerated() {
         let hint =
@@ -502,6 +507,8 @@ final class Countdown: NSObject, NSApplicationDelegate {
           cell.textColor = NSColor(white: 0.45, alpha: 1)
         } else if k == 1 {
           cell.textColor = urgency(left)
+        } else if k == 4 {
+          cell.textColor = NSColor(white: 0.76, alpha: 1)
         } else if k == 0 {
           cell.textColor = NSColor(white: j == i ? 1 : 0.88, alpha: 1)
         } else {
