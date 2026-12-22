@@ -81,13 +81,47 @@ let palette = [0x68DEFF, 0xFFC078, 0xB19BFF, 0x71E5B8].map { value in
     blue: CGFloat(value & 255) / 255, alpha: 1)
 }
 final class Artwork: NSView {
+  // Map revision windows to a soft background, leaving text and layout untouched.
+  private var bands = [CGRect]()
+  func update(_ now: Date, _ starts: [Date]) {
+    let span = max(1, starts.last!.timeIntervalSince(now))
+    func x(_ time: Date) -> CGFloat {
+      12 + (bounds.width - 24) * max(0, min(1, time.timeIntervalSince(now) / span))
+    }
+    let next = starts.indices.map { j -> CGRect in
+      let a = j == 0 ? now : starts[j - 1].addingTimeInterval(7200)
+      let b = starts[j]
+      return CGRect(
+        x: x(a).rounded(), y: CGFloat(215 - j * 46) - 17, width: max(0, (x(b) - x(a)).rounded()),
+        height: 34)
+    }
+    if bands != next {
+      bands = next
+      needsDisplay = true
+    }
+  }
+  private func paintBand(_ rect: CGRect, _ tint: NSColor) {
+    guard rect.width > 0 else { return }
+    let ctx = NSGraphicsContext.current!.cgContext
+    ctx.saveGState()
+    ctx.translateBy(x: rect.midX, y: rect.midY)
+    ctx.scaleBy(x: rect.width * 0.66 + 39, y: rect.height * 1.17)
+    let colors = [0.175, 0.115, 0.038, 0.0].map { tint.withAlphaComponent($0).cgColor }
+    let gradient = CGGradient(
+      colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray,
+      locations: [0, 0.38, 0.7, 1])!
+    ctx.drawRadialGradient(
+      gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: [])
+    ctx.restoreGState()
+  }
   override func draw(_ dirtyRect: NSRect) {
     let shape = NSBezierPath(roundedRect: bounds, xRadius: 22, yRadius: 22)
     shape.addClip()
-    NSColor(srgbRed: 0.065, green: 0.072, blue: 0.096, alpha: 0.98).setFill()
+    NSColor(srgbRed: 0.065, green: 0.072, blue: 0.096, alpha: 0.84).setFill()
     bounds.fill()
+    for (j, band) in bands.enumerated() { paintBand(band, palette[j]) }
     NSColor(white: 1, alpha: 0.11).setFill()
-    NSRect(x: 18, y: 45, width: 484, height: 0.5).fill()
+    NSRect(x: 18, y: 45, width: 332, height: 0.5).fill()
     for j in 0..<4 {
       let y = 202 - j * 46
       palette[j].withAlphaComponent(0.13).setFill()
@@ -103,67 +137,6 @@ final class Artwork: NSView {
 }
 
 /// The horizontal scale represents elapsed time. Labels count only study blocks.
-final class Waterfall: NSView {
-  var segments: [(CGFloat, CGFloat, String)] = []
-  var ticks: [(CGFloat, String)] = []
-  func update(_ now: Date, _ starts: [Date], _ plan: Plan) {
-    let span = max(1, starts.last!.timeIntervalSince(now))
-    func x(_ date: Date) -> CGFloat {
-      max(0, min(bounds.width, bounds.width * date.timeIntervalSince(now) / span))
-    }
-    segments.removeAll()
-    ticks = [(0, "Now")]
-    for j in starts.indices {
-      let begin = j == 0 ? now : max(now, starts[j - 1].addingTimeInterval(7200))
-      let end = starts[j]
-      let hours = plan.budget(begin, end).0 / 3600
-      let text = hours >= 1 ? String(Int(hours)) + "h" : String(Int(hours * 60)) + "m"
-      segments.append((x(begin), x(end), text))
-      if end > now {
-        let stamp = String(df.string(from: end).dropFirst(5).prefix(5)).replacingOccurrences(
-          of: "-", with: "/")
-        ticks.append((x(end), stamp))
-      }
-    }
-    needsDisplay = true
-  }
-  override func draw(_ dirtyRect: NSRect) {
-    var previous: CGFloat = -50
-    for (x, title) in ticks {
-      NSColor(white: 1, alpha: 0.11).setFill()
-      NSRect(x: x.rounded(), y: 0, width: 0.6, height: 179).fill()
-      let label = NSAttributedString(
-        string: title,
-        attributes: [
-          .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium),
-          .foregroundColor: NSColor(white: 0.65, alpha: 1),
-        ])
-      let start = max(0, min(x - label.size().width / 2, bounds.width - label.size().width))
-      if start >= previous + 4 {
-        label.draw(at: NSPoint(x: start, y: 188))
-        previous = start + label.size().width
-      }
-    }
-    for (j, (x1, x2, title)) in segments.enumerated() where x2 > x1 {
-      let y = 155 - j * 46
-      let w = max(2, x2 - x1)
-      let box = NSRect(x: min(x1, bounds.width - w), y: CGFloat(y), width: w, height: 20)
-      palette[j].setFill()
-      NSBezierPath(roundedRect: box, xRadius: min(6, w / 2), yRadius: 6).fill()
-      let text = NSAttributedString(
-        string: title,
-        attributes: [
-          .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
-          .foregroundColor: NSColor(white: 0.09, alpha: 1),
-        ])
-      if w >= text.size().width + 4 {
-        text.draw(
-          at: NSPoint(
-            x: (box.midX - text.size().width / 2).rounded(), y: box.midY - text.size().height / 2))
-      }
-    }
-  }
-}
 final class SpotlightClock: NSView {
   var title = "", digits = ""
   var tint: NSColor = .white
@@ -201,7 +174,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
   var timer: Timer?
   let spotlight = SpotlightClock(frame: NSRect(x: 0, y: 0, width: 208, height: 82))
   var overlay: NSPanel!
-  let waterfall = Waterfall(frame: NSRect(x: 132, y: 50, width: 255, height: 210))
+
   var evading = false
   func installClock() {
     overlay = EdgePanel(
@@ -342,7 +315,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
     }
     follow?.tolerance = 0.008
     win = NSPanel(
-      contentRect: NSRect(x: 0, y: 0, width: 520, height: 268),
+      contentRect: NSRect(x: 0, y: 0, width: 368, height: 268),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     win.isOpaque = false
     win.backgroundColor = .clear
@@ -398,7 +371,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
     away = false
     bar.alphaValue = 1
     avoidMenu()
-    win.setFrameTopLeftPoint(NSPoint(x: x - 260, y: top - size.height - 5))
+    win.setFrameTopLeftPoint(NSPoint(x: x - 184, y: top - size.height - 5))
   }
   @objc func details() {
     peek = false
@@ -424,7 +397,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
   }
   @objc func quit() { NSApp.terminate(nil) }
   var plan = Plan(defaults.stringArray(forKey: "libraryPlan") ?? basePlan) ?? Plan(basePlan)!
-  let art = Artwork(frame: NSRect(x: 0, y: 0, width: 520, height: 268))
+  let art = Artwork(frame: NSRect(x: 0, y: 0, width: 368, height: 268))
   var rows = [[NSTextField]]()
   var today: NSTextField!
   let calendar: Calendar = {
@@ -458,15 +431,11 @@ final class Countdown: NSObject, NSApplicationDelegate {
     bg.addSubview(art)
     let footer = label("Study time left today", 18, 9, 212, 12, .medium)
     footer.textColor = NSColor(white: 0.76, alpha: 1)
-    today = label("", 388, 10, 113, 14, .semibold)
+    today = label("", 236, 10, 113, 14, .semibold)
     today.alignment = .right
     today.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
     today.textColor = .white
-    bg.addSubview(waterfall)
-    let key = label("Study hours", 18, 235, 108, 12, .semibold)
-    key.textColor = NSColor(white: 0.7, alpha: 1)
-    let heading = label("Until exam", 402, 235, 99, 12, .semibold)
-    heading.alignment = .right
+    let heading = label("Until exam", 18, 235, 160, 12, .semibold)
     heading.textColor = NSColor(white: 0.64, alpha: 1)
     for j in exams.indices {
       let y = 202 - j * 46
@@ -477,11 +446,12 @@ final class Countdown: NSObject, NSApplicationDelegate {
       icon.contentTintColor = palette[j]
       bg.addSubview(icon)
       let row = [
-        label(exams[j].short, 54, y - 1, 76, 12.5, .medium),
-        label("", 393, y + 7, 108, 14, .semibold),
-        label("", 393, y - 11, 108, 11, .medium),
+        label(exams[j].name, 54, y + 7, 186, 12.5, .medium),
+        label("", 241, y + 7, 108, 14, .semibold),
+        label("", 54, y - 11, 186, 11, .regular),
+        label("", 241, y - 11, 108, 11, .medium),
       ]
-      row[2].alignment = .right
+      row[3].alignment = .right
       row[1].alignment = .right
       row[1].font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
       for field in row {
@@ -497,7 +467,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
   }
   func render(_ now: Date) {
     let starts = exams.map { $0.start }
-    waterfall.update(now, starts, plan)
+    art.update(now, starts)
     today.stringValue = clock(studyToday(now, starts))
     let i = current(now, starts)
     let real = starts[i].timeIntervalSince(now)
@@ -514,13 +484,15 @@ final class Countdown: NSObject, NSApplicationDelegate {
     spotlight.needsDisplay = true
     island.needsDisplay = true
     for j in exams.indices {
-      rows[j][0].stringValue = exams[j].short
+      rows[j][0].stringValue = exams[j].name
       let left = starts[j].timeIntervalSince(now)
       rows[j][1].stringValue = left > 0 ? clock(left) : (left > -7200 ? "In exam" : "Done")
       let d = calendar.dateComponents(
         [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: starts[j])
       ).day!
-      rows[j][2].stringValue = left <= 0 ? "" : (d == 0 ? "D-Day" : "D-" + String(d))
+      rows[j][2].stringValue =
+        dateFormat.string(from: starts[j]) + " · " + String(df.string(from: starts[j]).suffix(5))
+      rows[j][3].stringValue = left <= 0 ? "" : (d == 0 ? "D-Day" : "D-" + String(d))
       for (k, cell) in rows[j].enumerated() {
         let hint =
           exams[j].name + " · " + dateFormat.string(from: exams[j].start) + "  "

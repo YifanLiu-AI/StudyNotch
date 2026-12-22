@@ -7,16 +7,14 @@
 ## Demo
 
 <p align="center">
-  <img src="./demo.gif" width="594" alt="StudyNotch expands to show four exams. At 13:00 the study budget pauses for lunch while the exam clocks keep ticking.">
+  <img src="./demo.gif" width="464" alt="StudyNotch expands to show four exams. At 13:00 the study budget pauses for lunch while the exam clocks keep ticking.">
 </p>
 
 演示使用虚拟课表和应用实际视图渲染。留意 **13:00** 这一秒，午休开始，顶部和底部的可学习时间暂停，四场考试的倒计时继续。
 
-### How to read the waterfall · 如何看瀑布图
+### A soft timeline · 背景里的复习时间轴
 
-横条共用一条从现在到最后一场考试的时间轴。第一段从现在开始，之后每段从上一场结束开始，到这一场开考截止。**条长表示日历间隔，条内数字表示这段时间能安排的学习小时数**，只计入设定的学习时段。整小时向下取整，短于一小时用分钟显示。空间不足时省略数字。
-
-例如周日 21:00 考完，周四 09:00 开考，相隔 84 小时。若周日还可学 1 小时，周一到周三每天学 9 小时，周四开考前没有学习时段，横条就标 **28h**。
+每门课背后的光晕对应一段复习时间，从现在到最后一场考试，按时间从左到右排列。第一段从当前时刻开始，之后每段从上一场考试结束开始。背景只提示相对位置，精确开考时间和倒计时直接显示在每一行。
 
 ## Build & run
 
@@ -43,7 +41,7 @@ The build script compiles Swift and AppKit locally, signs the app ad hoc and run
 | --- | --- |
 | 刘海 | 当前时刻至最近一场开考前，落在学习时段内的总时长 |
 | Until exam | 距离开考的真实时间，按累计小时、分钟、秒显示 |
-| 彩色阶梯 | 从上一场考完到下一场开考的复习窗口。悬停科目可查看日期和考场 |
+| 柔光背景 | 颜色对应科目，位置对应复习时段。悬停科目可查看考场 |
 | D-5 / D-Day | 按北京时间的自然日计算，午夜更新 |
 | Study time left today | 今天剩余的学习时段，扣除与考试重叠的部分 |
 
