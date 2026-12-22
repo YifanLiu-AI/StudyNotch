@@ -1,19 +1,32 @@
-<p align="center"><img src="Docs/Icon.png" width="96" alt="StudyNotch"></p>
-<h1 align="center">StudyNotch</h1>
-<p align="center">把还能用来复习的时间，放在 Mac 刘海下方。</p>
-<p align="center">A native macOS study timer with six hover panels and a little desktop companion.</p>
+<h1 align="center">Study with Clawd</h1>
+<p align="center">在 Mac 上和小克一起学习。你看书，它看书。你点开下一个视频，它就去找黄色按钮。</p>
 
 <p align="center">
-  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/latest">下载 macOS 版</a> ·
-  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/StudyNotch-Demo.mp4">观看高清演示</a> ·
+  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4">▶ 观看 25 秒有声演示</a> ·
+  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/latest">下载 StudyNotch</a> ·
   <a href="#build">从源码构建</a>
 </p>
 
-<p align="center"><img src="demo.gif" width="520" alt="倒计时收起，六个面板依次切换，再回到倒计时"></p>
+<p align="center"><a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4"><img src="Docs/Study-with-Clawd.gif" width="640" alt="小克从倒计时胶囊出发，在视频窗口顶端连跳六次，踩中黄色最小化按钮，回到复习页"></a></p>
+
+**StudyNotch** is a native macOS countdown with a study companion. Clawd hops onto a distracting window, taps Minimize and brings your study session back into focus.
+
+### 和小克一起专注
+
+先点一下要复习的窗口，再从刘海右侧的锁形图标进入 Focus。选择「自动最小化」和时长，按下开关。
+
+- **同一桌面**　小克从倒计时里钻下去，在分心窗口上方探头。六次小跳之后，它踩中黄色按钮，窗口收进程序坞，原来的内容仍然保留。
+- **跨桌面**　切到其他全屏应用时，Focus 直接激活原来的学习应用，键盘焦点跟着回来。
+- **平时**　小克和时间共用一个胶囊。看书、敲键盘、戴耳机、冒出灵感，都是它的日常动作。
+
+[完整演示](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4) 在 Mac 上录制。前两段用发布版的 Focus 源码驱动两个原生示例窗口，实际执行系统最小化和跨桌面切换。片尾用定时触发展示桌宠动作。特写和音效为后期制作，应用运行时没有这段配乐。
+
+### 倒计时和工具
+
 
 在屏幕顶端中央停留，四门考试依次展开。把指针移到右侧图标上就能切换工具。侧栏保持原位，面板下边缘随内容伸缩。移开指针后，小克和倒计时重新出现。
 
-演示由应用的预览模式在 Mac 上实录。切页按脚本定时触发，课表、剪贴板和保活计时为示例。视频展示界面，未启动录音或执行窗口锁定。
+[六个面板导览](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/StudyNotch-Demo.mp4) 由应用的预览模式在 Mac 上实录。切页按脚本定时触发，课表、剪贴板和保活计时为示例。视频展示界面，未启动录音或执行窗口锁定。
 
 ## 六个面板
 
