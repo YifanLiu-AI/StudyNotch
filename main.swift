@@ -23,6 +23,57 @@ final class EdgePanel: NSPanel {
   }
 }
 
+/// Interruptible critically damped spring, carrying velocity through reversals.
+struct IslandSpring {
+  var value = 0.0
+  var velocity = 0.0
+  var target = 0.0
+  var settled: Bool { value == target && velocity == 0 }
+  mutating func advance(_ dt: Double, speed: Double, reduce: Bool = false) {
+    if settled { return }
+    let d = value - target
+    let v = velocity + speed * d
+    let decay = exp(-speed * dt)
+    value = target + (d + v * dt) * decay
+    velocity = (velocity - speed * v * dt) * decay
+    if reduce || (abs(value - target) < 0.001 && abs(velocity) < 0.04) {
+      value = target
+      velocity = 0
+    }
+  }
+}
+struct NotchGeometry {
+  static func trigger(_ point: CGPoint, _ notch: CGRect) -> Bool {
+    // Only the physical notch, never the resting clock or the adjacent menus.
+    point.x >= notch.minX && point.x <= notch.maxX && point.y >= notch.minY + 5
+      && point.y <= notch.maxY + 1
+  }
+  static func lift(_ height: CGFloat, _ progress: Double) -> CGFloat {
+    height * min(1, max(0, progress))
+  }
+}
+
+/// Keep the notch edge fixed while the sheet unfolds. Each subject is one unit.
+struct SheetReveal {
+  let progress: CGFloat
+  init(_ remaining: Double) {
+    progress = 1 - sqrt(max(0, min(1, remaining)))
+  }
+  func ease(_ raw: CGFloat) -> CGFloat {
+    let x = min(1, max(0, raw))
+    return x * x * (3 - 2 * x)
+  }
+  func visibility(_ index: Int) -> CGFloat {
+    let delay: [CGFloat] = [0.24, 0.31, 0.41, 0.51, 0.61, 0.78]
+    return ease((progress - delay[index]) / 0.20)
+  }
+  func rect(_ bounds: CGRect) -> CGRect {
+    let width = 148 + (bounds.width - 148) * ease(progress / 0.26)
+    let height = bounds.height * ease(progress / 0.85)
+    return CGRect(x: bounds.midX - width / 2, y: bounds.maxY - height, width: width, height: height)
+  }
+}
+
 struct HoverIntent {
   var entered: TimeInterval?
   var exited: TimeInterval?
@@ -35,7 +86,7 @@ struct HoverIntent {
       if inside || trigger {
         exited = nil
       } else if let exit = exited {
-        if t - exit >= 0.30 { self = HoverIntent() }
+        if t - exit >= 0.25 { self = HoverIntent() }
       } else {
         exited = t
       }
@@ -44,7 +95,7 @@ struct HoverIntent {
     } else if entered == nil || hypot(p.x - anchor.x, p.y - anchor.y) > 7 {
       anchor = p
       entered = t
-    } else if t - (entered ?? t) >= 0.35 {
+    } else if t - (entered ?? t) >= 0.15 {
       expanded = true
     }
     return expanded
@@ -58,6 +109,9 @@ let palette = [0x68DEFF, 0xFFC078, 0xB19BFF, 0x71E5B8].map { value in
 }
 final class Artwork: NSView {
   // Map revision windows to a soft background, leaving text and layout untouched.
+  var reveal = SheetReveal(0) {
+    didSet { if oldValue.progress != reveal.progress { needsDisplay = true } }
+  }
   private var bands = [CGRect]()
   func update(_ now: Date, _ starts: [Date]) {
     let span = max(1, starts.last!.timeIntervalSince(now))
@@ -96,11 +150,11 @@ final class Artwork: NSView {
     NSColor(srgbRed: 0.065, green: 0.072, blue: 0.096, alpha: 0.92).setFill()
     bounds.fill()
     for (j, band) in bands.enumerated() { paintBand(band, palette[j]) }
-    NSColor(white: 1, alpha: 0.11).setFill()
+    NSColor(white: 1, alpha: 0.11 * reveal.visibility(5)).setFill()
     NSRect(x: 18, y: 45, width: 332, height: 0.5).fill()
     for j in 0..<4 {
-      let y = 202 - j * 46
-      palette[j].withAlphaComponent(0.13).setFill()
+      let y = 202 - j * 46 + Int(round(8 * (1 - reveal.visibility(j + 1))))
+      palette[j].withAlphaComponent(0.13 * reveal.visibility(j + 1)).setFill()
       NSBezierPath(roundedRect: NSRect(x: 18, y: y, width: 26, height: 26), xRadius: 8, yRadius: 8)
         .fill()
     }
@@ -218,13 +272,27 @@ final class SpotlightClock: NSView {
     }
     return path
   }
+  var retreat: CGFloat = 0 { didSet { if oldValue != retreat { needsDisplay = true } } }
+  var blackout: CGFloat = 0 { didSet { if oldValue != blackout { needsDisplay = true } } }
   override func draw(_ dirtyRect: NSRect) {
     NSColor.clear.setFill()
     bounds.fill(using: .copy)
+    guard retreat < 1 else { return }
+    let ctx = NSGraphicsContext.current!.cgContext
+    ctx.saveGState()
+    ctx.clip(to: bounds)
+    ctx.translateBy(x: 0, y: NotchGeometry.lift(bounds.height, retreat))
+    drawFace()
+    ctx.restoreGState()
+  }
+  func ink(_ color: NSColor) -> NSColor {
+    color.blended(withFraction: min(1, max(0, blackout)), of: .black) ?? color
+  }
+  private func drawFace() {
     let red = style == 1 || style == 3
     let light = lightBackground
-    let metal = Self.rgb(light ? (red ? 0xA72921 : 0x774021) : (red ? 0xFF6855 : 0xEDB982))
-    let paper = Self.rgb(light ? (red ? 0xFCE9E2 : 0xF6ECD9) : (red ? 0x231B1C : 0x231F1C))
+    let metal = ink(Self.rgb(light ? (red ? 0xA72921 : 0x774021) : (red ? 0xFF6855 : 0xEDB982)))
+    let paper = ink(Self.rgb(light ? (red ? 0xFCE9E2 : 0xF6ECD9) : (red ? 0x231B1C : 0x231F1C)))
     let chars = Array(digits)
     let old = Array(previous)
     let count = chars.count - 2
@@ -336,7 +404,12 @@ final class Countdown: NSObject, NSApplicationDelegate {
       .canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle,
     ]
     overlay.hasShadow = false
-    overlay.contentView = spotlight
+    let host = NSView(frame: spotlight.bounds)
+    host.wantsLayer = true
+    host.layer?.masksToBounds = true
+    spotlight.wantsLayer = true
+    host.addSubview(spotlight)
+    overlay.contentView = host
   }
   var sampler: Timer?
   var reading = false
@@ -349,7 +422,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
   }
   @MainActor func sampleBackdrop() {
     guard defaults.bool(forKey: "automaticInk"), CGPreflightScreenCaptureAccess(),
-      !reading, overlay.isVisible, !evading,
+      !reading, overlay.isVisible, !evading, clockMotion.settled,
       let display = overlay.screen,
       let id = display.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
         as? CGDirectDisplayID
@@ -467,58 +540,94 @@ final class Countdown: NSObject, NSApplicationDelegate {
   var follow: Timer?
   var pinned = false
 
+  var clockMotion = IslandSpring(value: 1, target: 1)
+  var dimMotion = IslandSpring()
+  var cardMotion = IslandSpring(value: 1, target: 1)
+  var lastFrame = 0.0
+  var animationTimer: Timer?
   func syncClock() {
     if !defaults.bool(forKey: "hideClock") {
-      evading =
-        win.isVisible || SpotlightClock.shouldHide(NSEvent.mouseLocation, overlay.frame, false)
-      overlay.alphaValue = evading ? 0 : 1
+      if !overlay.isVisible {
+        clockMotion = IslandSpring(value: 1, target: 1)
+        spotlight.retreat = 1
+        evading = true
+      }
       overlay.orderFrontRegardless()
     } else {
       overlay.orderOut(nil)
     }
+    observePointer()
   }
   func observePointer() {
-    let p = NSEvent.mouseLocation
-    let floating = !defaults.bool(forKey: "hideClock")
-    let overClock = floating && overlay.frame.insetBy(dx: 5, dy: 3).contains(p)
-    let trigger = notch.contains(p) || overClock
-    let previous = hover.expanded
-    let opened = hover.update(
-      at: ProcessInfo.processInfo.systemUptime, point: p, trigger: trigger,
-      inside: win.frame.insetBy(dx: -10, dy: -12).contains(p),
+    updatePointer(
+      NSEvent.mouseLocation, at: ProcessInfo.processInfo.systemUptime,
       dragging: NSEvent.pressedMouseButtons != 0)
-    if !pinned && opened != previous {
-      if opened {
-        alignCard(atClock: overClock)
-        win.alphaValue = 0
-        win.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { ctx in
-          ctx.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.14
-          win.animator().alphaValue = 1
-        }
-      } else {
-        win.orderOut(nil)
-      }
-    }
-    guard floating else { return }
-    let hide = win.isVisible || SpotlightClock.shouldHide(p, overlay.frame, evading)
-    if hide != evading {
-      evading = hide
-      NSAnimationContext.runAnimationGroup { ctx in
-        ctx.duration = hide ? 0.07 : 0.18
-        overlay.animator().alphaValue = hide ? 0 : 1
-      }
-    }
   }
-  func alignCard(atClock: Bool) {
-    guard let screen = overlay.screen ?? NSScreen.main else { return }
-    let area = screen.visibleFrame
-    let center = atClock ? overlay.frame.midX : notch.midX
-    let x = min(area.maxX - win.frame.width - 8, max(area.minX + 8, center - win.frame.width / 2))
-    let y =
-      atClock && overlay.frame.midY < area.midY
-      ? overlay.frame.minY + win.frame.height : area.maxY - 4
-    win.setFrameTopLeftPoint(NSPoint(x: x, y: y))
+  func updatePointer(_ p: CGPoint, at t: Double, dragging: Bool) {
+    let trigger = NotchGeometry.trigger(p, notch)
+    let opened = hover.update(
+      at: t, point: p, trigger: trigger, inside: win.frame.insetBy(dx: -10, dy: -12).contains(p),
+      dragging: dragging)
+    let show = pinned || opened
+    let retract = show || trigger || SpotlightClock.shouldHide(p, overlay.frame, evading)
+    guard
+      retract != evading || cardMotion.target != (show ? 0 : 1)
+        || clockMotion.target != (retract ? 1 : 0)
+    else { return }
+    evading = retract
+    clockMotion.target = retract ? 1 : 0
+    dimMotion.target = clockMotion.target
+    cardMotion.target = show ? 0 : 1
+    if show && !win.isVisible {
+      win.alphaValue = 0
+      win.ignoresMouseEvents = true
+      win.orderFrontRegardless()
+    }
+    if animationTimer == nil {
+      lastFrame = ProcessInfo.processInfo.systemUptime
+      let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] timer in
+        guard let self = self else {
+          timer.invalidate()
+          return
+        }
+        self.stepMotion()
+      }
+      animationTimer = timer
+      RunLoop.main.add(timer, forMode: .common)
+    }
+    stepMotion()
+  }
+  func stepMotion() {
+    let now = ProcessInfo.processInfo.systemUptime
+    let dt = min(0.1, now - lastFrame)
+    lastFrame = now
+    advanceMotion(dt, reduced: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+  }
+  func advanceMotion(_ dt: Double, reduced: Bool) {
+    dimMotion.advance(dt, speed: evading ? 50 : 38, reduce: reduced)
+    if reduced || (evading && dimMotion.value > 0.58) || (!evading && cardMotion.value > 0.985) {
+      clockMotion.advance(dt, speed: evading ? 26 : 19, reduce: reduced)
+    }
+    if reduced || cardMotion.target == 1 || clockMotion.value > 0.96 {
+      cardMotion.advance(dt, speed: cardMotion.target == 0 ? 19 : 24, reduce: reduced)
+    }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    let clock = clockMotion.value
+    let card = min(1, cardMotion.value / 0.985)
+    let centered = defaults.integer(forKey: "dialPosition") == 0
+    spotlight.retreat = centered ? clock : 0
+    spotlight.blackout = centered ? dimMotion.value : 0
+    overlay.alphaValue = centered ? (clock >= 1 ? 0 : 1) : 1 - clock
+    revealCard(SheetReveal(card))
+    win.alphaValue = card >= 1 ? 0 : 1
+    win.ignoresMouseEvents = card > 0.15 || cardMotion.target == 1
+    CATransaction.commit()
+    if cardMotion.target == 1 && card == 1 && win.isVisible { win.orderOut(nil) }
+    if clockMotion.settled && dimMotion.settled && cardMotion.settled {
+      animationTimer?.invalidate()
+      animationTimer = nil
+    }
   }
   func label(_ s: String, _ x: Int, _ y: Int, _ w: Int, _ sz: CGFloat, _ weight: NSFont.Weight)
     -> NSTextField
@@ -528,7 +637,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
     l.lineBreakMode = .byTruncatingTail
     l.font = NSFont.systemFont(ofSize: sz, weight: weight)
     l.textColor = .labelColor
-    win.contentView!.addSubview(l)
+    (win.contentView!.subviews.first as? NSVisualEffectView ?? win.contentView!).addSubview(l)
     return l
   }
   func button(_ s: String, _ action: Selector, _ x: Int, _ y: Int, _ w: Int) {
@@ -572,11 +681,11 @@ final class Countdown: NSObject, NSApplicationDelegate {
     sampler = Timer.scheduledTimer(withTimeInterval: 0.65, repeats: true) { [weak self] _ in
       Task { @MainActor in self?.sampleBackdrop() }
     }
-    follow = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+    follow = Timer.scheduledTimer(withTimeInterval: 1.0 / 40, repeats: true) { [weak self] _ in
       self?.observePointer()
     }
-    follow?.tolerance = 0.008
-    win = NSPanel(
+    follow?.tolerance = 0.004
+    win = EdgePanel(
       contentRect: NSRect(x: 0, y: 0, width: 368, height: 268),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     win.isOpaque = false
@@ -585,17 +694,21 @@ final class Countdown: NSObject, NSApplicationDelegate {
     win.hidesOnDeactivate = false
     win.level = .statusBar
     win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-    win.hasShadow = true
+    win.hasShadow = false
     win.isReleasedWhenClosed = false
     let bg = NSVisualEffectView(frame: win.contentView!.bounds)
     bg.appearance = NSAppearance(named: .darkAqua)
     bg.material = .hudWindow
     bg.state = .active
-    bg.blendingMode = .behindWindow
+    bg.blendingMode = .withinWindow
     bg.wantsLayer = true
     bg.layer?.cornerRadius = 21
     bg.layer?.masksToBounds = true
-    win.contentView = bg
+    let container = NSView(frame: bg.bounds)
+    container.wantsLayer = true
+    container.layer?.masksToBounds = true
+    container.addSubview(bg)
+    win.contentView = container
     makeCard(bg)
     home()
     refresh()
@@ -636,22 +749,14 @@ final class Countdown: NSObject, NSApplicationDelegate {
       NSRect(origin: NSPoint(x: left.rounded(), y: base.rounded()), size: clockSize), display: true)
     spotlight.frame = NSRect(origin: .zero, size: clockSize)
     spotlight.needsDisplay = true
-    alignCard(atClock: false)
+    win.setFrameTopLeftPoint(NSPoint(x: notch.midX - 184, y: notch.minY + 5))
     hover = HoverIntent()
-    if !pinned { win.orderOut(nil) }
+    observePointer()
   }
   @objc func details() {
+    pinned = !(pinned || hover.expanded)
     hover = HoverIntent()
-    if win.isVisible {
-      pinned = false
-      win.orderOut(nil)
-    } else {
-      pinned = true
-      alignCard(atClock: false)
-      win.alphaValue = 1
-      win.orderFrontRegardless()
-    }
-    syncClock()
+    observePointer()
   }
   @objc func quit() { NSApp.terminate(nil) }
   var plan = Plan(defaults.stringArray(forKey: "libraryPlan") ?? basePlan) ?? Plan(basePlan)!
@@ -685,6 +790,28 @@ final class Countdown: NSObject, NSApplicationDelegate {
     return max(0, available)
   }
 
+  private var groups = [[(NSView, CGFloat)]]()
+  private let curtain = CAShapeLayer()
+  private func registerGroup(_ views: [NSView]) {
+    groups.append(views.map { ($0, $0.frame.minY) })
+  }
+  func revealCard(_ reveal: SheetReveal) {
+    guard let host = win.contentView else { return }
+    let rect = reveal.rect(host.bounds)
+    let radius = min(21, rect.height / 2)
+    art.reveal = reveal
+    curtain.frame = host.bounds
+    curtain.path = CGPath(
+      roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    host.layer?.mask = reveal.progress >= 1 ? nil : curtain
+    for (index, group) in groups.enumerated() {
+      let amount = reveal.visibility(index)
+      for (view, y) in group {
+        view.alphaValue = amount
+        view.setFrameOrigin(NSPoint(x: view.frame.minX, y: y + round(8 * (1 - amount))))
+      }
+    }
+  }
   func makeCard(_ bg: NSView) {
     bg.addSubview(art)
     let footer = label("Study time left today", 18, 9, 212, 12, .medium)
@@ -695,6 +822,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
     today.textColor = .white
     let heading = label("Net study time", 18, 235, 220, 12, .semibold)
     heading.textColor = NSColor(white: 0.64, alpha: 1)
+    registerGroup([heading])
     for j in exams.indices {
       let y = 202 - j * 46
       let symbol = ["water.waves", "gearshape.fill", "triangle", "atom"][j]
@@ -718,7 +846,9 @@ final class Countdown: NSObject, NSApplicationDelegate {
           + String(df.string(from: exams[j].start).suffix(5)) + "  ·  Room " + exams[j].room
       }
       rows.append(row)
+      registerGroup([icon] + row)
     }
+    registerGroup([footer, today])
   }
   @objc func refresh() {
     render(Date())
@@ -766,7 +896,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
   @objc func editPlan() {
     hover = HoverIntent()
     pinned = false
-    win.orderOut(nil)
+    observePointer()
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
     a.messageText = "Daily study schedule"
@@ -818,7 +948,7 @@ final class Countdown: NSObject, NSApplicationDelegate {
   @objc func edit() {
     hover = HoverIntent()
     pinned = false
-    win.orderOut(nil)
+    observePointer()
     NSApp.activate(ignoringOtherApps: true)
     let alert = NSAlert()
     alert.messageText = "Edit Exams"

@@ -44,6 +44,7 @@ func testPlan() {
 }
 
 func runChecks() {
+  testSheet()
   testHover()
   let plan = Plan(basePlan)!
   let exam = df.date(from: "2030-05-11 11:00")!
@@ -76,6 +77,25 @@ func runChecks() {
 }
 
 func testHover() {
+  let notch = CGRect(x: 562, y: 799, width: 156, height: 33)
+  let clock = CGRect(x: 542, y: 754, width: 196, height: 50)
+  assert(SpotlightClock.shouldHide(CGPoint(x: 640, y: 778), clock, false))
+  assert(!NotchGeometry.trigger(CGPoint(x: 640, y: 778), notch))
+  assert(!NotchGeometry.trigger(CGPoint(x: 640, y: 803), notch))
+  assert(NotchGeometry.trigger(CGPoint(x: 640, y: 804), notch))
+  assert(NotchGeometry.trigger(CGPoint(x: 640, y: 832), notch))
+  assert(!NotchGeometry.trigger(CGPoint(x: 550, y: 820), notch))
+  var motion = IslandSpring(target: 1)
+  motion.advance(0.055, speed: 37)
+  let midway = motion.value
+  assert(midway > 0 && midway < 1)
+  motion.target = 0
+  assert(motion.value == midway)
+  for _ in 0..<60 { motion.advance(1 / 60, speed: 24) }
+  assert(motion.settled && motion.value == 0)
+  motion.target = 1
+  motion.advance(0, speed: 37, reduce: true)
+  assert(motion.settled && motion.value == 1)
   var h = HoverIntent()
   func move(
     _ t: Double, _ x: CGFloat, _ trigger: Bool, _ inside: Bool = false, _ drag: Bool = false
@@ -89,7 +109,7 @@ func testHover() {
   assert(!move(1, 1, true, false, true))
   assert(!move(1.5, 1, true, false, true))
   assert(!move(2, 1, true))
-  assert(!move(2.2, 2, true))
+  assert(!move(2.1, 2, true))
   assert(move(2.4, 2, true))
   assert(move(2.55, 3, false))
   assert(move(2.7, 3, false, true))
@@ -98,4 +118,22 @@ func testHover() {
   assert(move(4.1, 6, false))
   assert(!move(4.25, 8, false))
   print("Pointer pass, drag, dwell, card entry and delayed exit passed")
+}
+
+func testSheet() {
+  let bounds = CGRect(x: 0, y: 0, width: 368, height: 268)
+  var last: CGFloat = 0
+  for n in 0...120 {
+    let state = SheetReveal(1 - Double(n) / 120)
+    let rect = state.rect(bounds)
+    assert(abs(rect.midX - 184) < 0.001 && abs(rect.maxY - 268) < 0.001)
+    assert(rect.height >= last)
+    for (j, depth) in [33, 77, 123, 169, 215, 259].enumerated() where state.visibility(j) > 0 {
+      assert(rect.height >= CGFloat(depth) && rect.minX < 10)
+    }
+    last = rect.height
+    for j in 1..<6 { assert(state.visibility(j) <= state.visibility(j - 1)) }
+  }
+  assert(SheetReveal(0).visibility(5) == 1 && SheetReveal(1).visibility(0) == 0)
+  print("Top anchor and sequential subject reveal passed")
 }

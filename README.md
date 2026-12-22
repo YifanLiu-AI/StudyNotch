@@ -7,10 +7,10 @@
 ## Demo
 
 <p align="center">
-  <img src="./demo.gif" width="464" alt="The vermilion flip clock expands into four net study times. At 13:00 the active timer pauses for lunch.">
+  <img src="./demo.gif" width="464" alt="The flip clock retracts into the notch. Four exams appear in sequence, followed by today’s remaining study time.">
 </p>
 
-演示使用虚拟课表和应用实际视图渲染。留意 **13:00** 这一秒，午休开始，卡片上的净复习时间暂停，收起卡片后翻页钟按距开考的真实时间继续倒数。后续科目要等到上一场结束且进入学习时段后才开始递减。
+演示使用虚拟课表和应用实际视图渲染。鼠标靠近时，翻页钟变黑并缩回刘海。继续向上悬停，面板从刘海下沿展开，四门科目按考试顺序逐行淡入，最后显示今天剩余的学习时间。鼠标离开后，面板收回，翻页钟重新出现。
 
 ### A soft timeline · 背景里的复习时间轴
 
@@ -33,9 +33,9 @@ The build script compiles Swift and AppKit locally, signs the app ad hoc and run
 
 1. 点击菜单栏沙漏，选择 **Edit Exams…**。首次启动会生成四门示例课。按时间先后填写课程、简写、开考时间和考场。时间格式为 `YYYY-MM-DD HH:mm`。
 2. 选择 **Study Schedule…** 设置每天的学习时段。默认 11:00–13:00、14:00–19:00 和 20:00–22:00，共 9 小时。最多支持五段，按顺序填写且不能重叠。
-3. 在刘海中央或翻页钟上停留 0.35 秒展开详情。移动到卡片内可以继续查看，离开 0.3 秒后收起。快速经过或拖动不会触发展开。
+3. 鼠标靠近时，翻页钟向上缩进刘海。继续上移到屏幕顶部的刘海中央，停稳约 0.15 秒即可展开详情。移入卡片继续查看，离开约 0.25 秒后收起。快速经过或拖动不会触发展开。
 4. **Clock Style** 可选择古铜或朱红，每种都有翻页和透明无底两种样式。**Clock Size** 可调整大小，**Clock Position** 可选顶部居中、右上角、右下角。
-5. **Show / Hide Floating Clock** 可隐藏或显示纯数字倒计时（默认开启）。鼠标靠近时自动淡出，移开时恢复，点击始终穿透。
+5. **Show / Hide Floating Clock** 可隐藏或显示纯数字倒计时（默认开启）。时钟支持点击穿透。系统开启“减少动态效果”时直接切换状态。
 6. 用 **Exam Details** 手动打开或关闭详情。
 
 | 显示 | 计算方式 |
