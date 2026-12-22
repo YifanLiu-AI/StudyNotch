@@ -1,6 +1,12 @@
 import AppKit
 import ScreenCaptureKit
 
+// Keep the card on net hours. Only the floating clock switches during breaks.
+func floatingTime(_ budget: (Double, Bool, Date?), untilExam: Double) -> String {
+  let (available, studying, _) = budget
+  return clock(studying ? available : untilExam)
+}
+
 if CommandLine.arguments.contains("--test") { runChecks() }
 let defaults = UserDefaults.standard
 var exams: [Exam] = {
@@ -724,13 +730,13 @@ final class Countdown: NSObject, NSApplicationDelegate {
     let i = current(now, starts)
     let net = starts.indices.map { j in
       let begin = j == 0 ? now : max(now, starts[j - 1].addingTimeInterval(7200))
-      return plan.budget(begin, starts[j]).0
+      return plan.budget(begin, starts[j])
     }
-    spotlight.digits = clock(net[i])
+    spotlight.digits = floatingTime(net[i], untilExam: starts[i].timeIntervalSince(now))
     for j in exams.indices {
       rows[j][0].stringValue = exams[j].name
       let left = starts[j].timeIntervalSince(now)
-      rows[j][1].stringValue = left > 0 ? clock(net[j]) : (left > -7200 ? "In exam" : "Done")
+      rows[j][1].stringValue = left > 0 ? clock(net[j].0) : (left > -7200 ? "In exam" : "Done")
       let d = calendar.dateComponents(
         [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: starts[j])
       ).day!

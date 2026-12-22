@@ -45,6 +45,16 @@ func testPlan() {
 
 func runChecks() {
   testHover()
+  let plan = Plan(basePlan)!
+  let exam = df.date(from: "2030-05-11 11:00")!
+  for (stamp, expected) in [
+    ("12:59", "07:01:00"), ("13:00", "22:00:00"), ("14:00", "07:00:00"),
+    ("19:00", "16:00:00"), ("20:00", "02:00:00"), ("22:00", "13:00:00"),
+  ] {
+    let now = df.date(from: "2030-05-10 " + stamp)!
+    assert(floatingTime(plan.budget(now, exam), untilExam: exam.timeIntervalSince(now)) == expected)
+  }
+  print("Automatic study and break switching passed")
   let rows = Exam.sample(Date()).map { $0.fields }
   assert(Exam.parse(rows)?.count == 4)
   assert(Exam.parse(Array(rows.reversed())) == nil)
