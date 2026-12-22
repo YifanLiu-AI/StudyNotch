@@ -2,12 +2,12 @@
 <p align="center">在 Mac 上和小克一起学习。你看书，它看书。你点开下一个视频，它就去找黄色按钮。</p>
 
 <p align="center">
-  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4">▶ 观看 25 秒有声演示</a> ·
+  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4">▶ 观看一分钟有声演示</a> ·
   <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/latest">下载 StudyNotch</a> ·
   <a href="#build">从源码构建</a>
 </p>
 
-<p align="center"><a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4"><img src="Docs/Study-with-Clawd.gif" width="640" alt="小克从倒计时胶囊出发，在视频窗口顶端连跳六次，踩中黄色最小化按钮，回到复习页"></a></p>
+<p align="center"><a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4"><img src="Docs/Study-with-Clawd.gif" width="640" alt="小克从倒计时胶囊出发，在视频窗口顶端连跳六次，踩中黄色最小化按钮，回到复习页"></a></p>
 
 **StudyNotch** is a native macOS countdown with a study companion. Clawd hops onto a distracting window, taps Minimize and brings your study session back into focus.
 
@@ -19,7 +19,9 @@
 - **跨桌面**　切到其他全屏应用时，Focus 直接激活原来的学习应用，键盘焦点跟着回来。
 - **平时**　小克和时间共用一个胶囊。看书、敲键盘、戴耳机、冒出灵感，都是它的日常动作。
 
-[完整演示](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4) 在 Mac 上录制。前两段用发布版的 Focus 源码驱动两个原生示例窗口，实际执行系统最小化和跨桌面切换。片尾用定时触发展示桌宠动作。特写和音效为后期制作，应用运行时没有这段配乐。
+[一分钟演示](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd-60s.mp4) · [25 秒窗口实录短版](https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/Study-with-Clawd.mp4)
+
+完整影片从小克和倒计时开始。**00:19** 分心窗口出现，**00:30** 小克踩下黄色按钮，**00:36** 跟你跨桌面，**00:49** 展示 24 个动作。窗口演示由发布版 Focus 源码驱动两个原生示例窗口，实际执行系统最小化与应用激活。面板和倒计时使用示例数据。动作从应用源码导出，镜头、配乐和音效由后期加入。
 
 ### 倒计时和工具
 
