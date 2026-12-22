@@ -1,0 +1,10 @@
+{
+  "manifest_version": 2,
+  "name": "Study Countdown · Zen Focus",
+  "version": "0.2.0",
+  "description": "Keep the current Zen tab and site in focus during a Study Countdown session.",
+  "browser_specific_settings": {"gecko":{"id":"zen-focus@studycountdown.local","data_collection_permissions":{"required":["none"]}}},
+  "permissions": ["tabs", "nativeMessaging"],
+  "background": {"scripts":["tldts.js","focus.js"]},
+  "browser_action": {"default_title":"Zen Focus · click to release this tab"}
+}

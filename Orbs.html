@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><title>工具切换</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+:root{color-scheme:light dark}
+body{margin:0;overflow:hidden;background:transparent}
+i{position:absolute;left:8px;top:11px;width:38px;height:38px;border-radius:50%;opacity:0;transform:translateY(var(--y,0px));transition:transform .21s cubic-bezier(.25,.75,.2,1),opacity .13s}
+#current{background:light-dark(#232326,#f3f3f5)}
+#over{background:light-dark(#0001,#fff2)}
+@media(prefers-reduced-motion:reduce){i{transition:none}}
+</style>
+<body aria-hidden="true"><i id="over"></i><i id="current"></i>
+<script>
+const position=(name,index)=>{
+ const el=document.getElementById(name);
+ if(index>=0)el.style.setProperty('--y',(index*48)+'px');
+ el.style.opacity=index>=0?1:0;
+};
+window.paint=(selected,hover)=>{
+ position('current',selected);
+ position('over',hover===selected?-1:hover);
+};
+</script>
+</body></html>

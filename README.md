@@ -1,24 +1,49 @@
-# StudyNotch
-
-**Mac 刘海上的备考倒计时** · A native macOS countdown for the study hours you still have before your next exam.
-
-刘海下方的朱红翻页钟会自动切换。学习时显示剩余净复习时间，休息时显示距离开考的真实时间。悬停查看四科各自剩余的净复习时间，底部显示今天还可以学习多久。
-
-## Demo
+<p align="center"><img src="Docs/Icon.png" width="96" alt="StudyNotch"></p>
+<h1 align="center">StudyNotch</h1>
+<p align="center">把还能用来复习的时间，放在 Mac 刘海下方。</p>
+<p align="center">A native macOS study timer with six hover panels and a little desktop companion.</p>
 
 <p align="center">
-  <img src="./demo.gif" width="464" alt="The flip clock retracts into the notch. Four exams appear in sequence, followed by today’s remaining study time.">
+  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/latest">下载 macOS 版</a> ·
+  <a href="https://github.com/YifanLiu-AI/StudyNotch/releases/download/v3.0.0/StudyNotch-Demo.mp4">观看高清演示</a> ·
+  <a href="#build">从源码构建</a>
 </p>
 
-演示使用虚拟课表和应用实际视图渲染。鼠标靠近时，翻页钟变黑并缩回刘海。继续向上悬停，面板从刘海下沿展开，四门科目按考试顺序逐行淡入，最后显示今天剩余的学习时间。鼠标离开后，面板收回，翻页钟重新出现。
+<p align="center"><img src="demo.gif" width="520" alt="倒计时收起，六个面板依次切换，再回到倒计时"></p>
 
-### A soft timeline · 背景里的复习时间轴
+在屏幕顶端中央停留，四门考试依次展开。把指针移到右侧图标上就能切换工具。侧栏保持原位，面板下边缘随内容伸缩。移开指针后，小克和倒计时重新出现。
 
-每门课背后的光晕对应一段复习时间，从现在到最后一场考试，按时间从左到右排列。第一段从当前时刻开始，之后每段从上一场考试结束开始。背景只提示相对位置，精确开考时间和倒计时直接显示在每一行。
+演示由应用的预览模式在 Mac 上实录。切页按脚本定时触发，课表、剪贴板和保活计时为示例。视频展示界面，未启动录音或执行窗口锁定。
 
-## Build & run
+## 六个面板
 
-需要 macOS 14 或更新版本，以及 Xcode Command Line Tools。无需第三方依赖。首次使用可运行 `xcode-select --install` 安装工具。
+| 面板 | 用法 |
+| --- | --- |
+| Final exams | 在菜单栏沙漏中编辑考试和学习时段。学习时显示剩余净复习时间，休息时显示距离考试的实际时间。 |
+| Keep awake | 选择时长或拖动杯身。合盖运行需单独设置，请注意散热。 |
+| Recording | 用磁带面板或 ⌃⌥⌘R 控制录音。文件夹按钮打开 Markdown 纪要，支持 Typora。 |
+| Clipboard | ⇧⌘C 搜索历史，悬停预览，⌘1–9 复制，右键置顶。 |
+| Displays | 分屏调整亮度和缩放。≈ 表示最接近的可用模式。实际选项由硬件和系统决定。 |
+| Focus | 先选中工作窗口，再开启专注。自动模式可最小化分心窗口并激活原应用，跨桌面时直接切回。切回会改变键盘焦点。 |
+
+### 第一次使用
+
+1. 从 [Releases](https://github.com/YifanLiu-AI/StudyNotch/releases/latest) 下载 Apple Silicon 版 ZIP，解压后把 StudyNotch.app 移入应用程序。预编译版在 macOS 27.2.1 验证，最低系统版本为 27.2。使用本地临时签名，未经 Apple 公证。系统可能阻止直接打开，也可以自行构建。
+2. 点菜单栏沙漏 → 编辑考试。按日期先后填写四门课程、简称、开考时间和考场。时间按北京时间计算，每场按两小时计。示例数据基于首次启动日生成。
+3. 打开「学习时段」设置每天的时间段。默认 11:00–13:00、14:00–19:00 和 20:00–22:00。净复习时间只累计这些区间，扣除已安排的其他考试。
+4. 使用 Focus 时，按需要给 StudyNotch 辅助功能权限。该权限允许控制其他应用的窗口和输入。重新构建后可能需要重新授权。
+
+### 数据与可选服务
+
+- **剪贴板** 默认在本机记录启动后的新内容，保存在 `~/Library/Application Support/StudyCountdown/Clips.sqlite`。可在剪贴板面板暂停。复制机密信息前请先暂停记录。
+- **录音** 使用麦克风和系统音频权限。请先取得参与者同意。沿用 OpenOats 的本地配置和 `~/Library/Application Support/OpenOats/Meetings` 目录。转写与摘要需分别配置服务，音频或文本可能发送给所选提供商。未附 API 密钥、离线模型或个人会议。T3 委派需要另装对应 CLI。
+- **Zen 网站限制** 为可选功能。阅读 [安装脚本](ZenFocus/prepare.sh) 后运行 `sh ZenFocus/prepare.sh`，在 Zen 的 `about:debugging` 加载临时扩展 [manifest.json](ZenFocus/manifest.json)。重启浏览器需重新加载。扩展用标签网址判断站点，通过本机通信助手接收专注状态。同站子域、本地文件、ChatGPT 和 Notion 放行。扩展断开时放行，无法防止页面预先发出请求。
+- **音乐与显示器** 部分功能依赖系统私有接口或硬件能力，系统升级后可能失效。
+
+<a id="build"></a>
+## 从源码构建
+
+使用 Apple Silicon Mac、含 macOS 27.2 SDK 的 Xcode 工具链和 Rust。验证环境为 Swift 6.4.4、Rust 1.94.1。Swift/AppKit 和 SwiftUI 负责界面与系统集成，Rust 负责时间计算、交互状态、桌宠调度和剪贴板存储。
 
 ```sh
 git clone https://github.com/YifanLiu-AI/StudyNotch.git
@@ -27,31 +52,24 @@ sh build.sh
 open StudyNotch.app
 ```
 
-The build script compiles Swift and AppKit locally, signs the app ad hoc and runs the schedule checks. You can move the resulting app into Applications.
+构建脚本运行 Rust 单元测试和应用自检，生成的中间文件位于 `.build/`。退出已运行的实例后，可用以下命令重放演示或运行悬停切换检查。
 
-## 使用
+```sh
+open StudyNotch.app --args --preview --tour --preview-dark
+open -W StudyNotch.app --args --preview --hover-test
+```
 
-1. 点击菜单栏沙漏，选择 **Edit Exams…**。首次启动会生成四门示例课。按时间先后填写课程、简写、开考时间和考场。时间格式为 `YYYY-MM-DD HH:mm`。
-2. 选择 **Study Schedule…** 设置每天的学习时段。默认 11:00–13:00、14:00–19:00 和 20:00–22:00，共 9 小时。最多支持五段，按顺序填写且不能重叠。
-3. 鼠标靠近时，翻页钟向上缩进刘海。继续上移到屏幕顶部的刘海中央，停稳约 0.15 秒即可展开详情。移入卡片继续查看，离开约 0.25 秒后收起。快速经过或拖动不会触发展开。
-4. **Clock Style** 可选择古铜或朱红，每种都有翻页和透明无底两种样式。**Clock Size** 可调整大小，**Clock Position** 可选顶部居中、右上角、右下角。
-5. **Show / Hide Floating Clock** 可隐藏或显示纯数字倒计时（默认开启）。时钟支持点击穿透。系统开启“减少动态效果”时直接切换状态。
-6. 用 **Exam Details** 手动打开或关闭详情。
+## 许可与来源
 
-| 显示 | 计算方式 |
-| --- | --- |
-| 刘海下方的翻页钟 | 学习时仅计算计划内的学习时段，休息时包含所有剩余时间。切换时数字会跳变 |
-| Net study time | 该科独享的预计复习时间，从现在和上一场结束两者中较晚的时刻算至该科开考，只计学习时段，不重复分配。休息期间暂停 |
-| 柔光背景 | 颜色对应科目，位置对应复习时段。悬停科目可查看考场 |
-| D-5 / D-Day | 按北京时间的自然日计算，午夜更新 |
-| Study time left today | 今天剩余的学习时段，扣除与考试重叠的部分 |
+StudyNotch 整体按 [GPL-3.0-only](LICENSE) 发布。以下组件经过裁剪、移植或集成，各自保留原有许可和署名。
 
-颜色按距离开考的实际时间变化。蓝色表示超过 48 小时，橙色表示剩余 24 至 48 小时，红色表示不超过 24 小时。学习时长是按计划估算的可用时间，应用不会监测你是否在学习。
-
-## Contrast
-
-**Clock Contrast** 默认采用固定配色。选择 Auto 时，macOS 会要求屏幕录制权限。授权后，应用使用 ScreenCaptureKit 在悬浮窗显示期间采样其下方的小区域，排除自己的窗口，仅在内存中计算平均亮度。画面不保存也不上传。选择固定配色可停止采样。
-
-## Scope & privacy
-
-This version supports **four two-hour exams**, one repeating daily schedule and Beijing time (UTC+8). The next exam takes over when the current one ends. The app recomputes from the clock after sleep. Settings stay in local macOS preferences. No account, analytics or network connection is required to run the app.
+| 来源 | 用途 | 许可 |
+| --- | --- | --- |
+| [OpenDisplay](https://github.com/aquitaine/OpenDisplay) | 显示器控制 | [GPLv3](Modules/OpenDisplay/LICENSE) |
+| [Double Shot](https://github.com/noahelhadedy/double-shot) | 保持唤醒 | [MIT](DoubleShot-LICENSE.txt) |
+| [OpenOats](https://github.com/yazinsai/OpenOats) | 录音与会议纪要 | [MIT](OpenOats-LICENSE.txt) |
+| [Maccy](https://github.com/p0deje/Maccy) | 剪贴板处理与交互 | [MIT](Maccy-LICENSE.txt) |
+| [Lockin](https://github.com/TequilaTejas/lockin) | 窗口监控与输入控制 | [MIT](Lockin-LICENSE.txt) |
+| [Clawd Buddy](https://github.com/bestxiangest/clawd-buddy) · [Clawd on Desk](https://github.com/rullerzhou-afk/clawd-on-desk) | 桌宠行为与造型参考 | [MIT](ClawdBuddy-LICENSE.txt) |
+| MediaRemoteAdapter | 媒体信息 | [BSD-3-Clause](Modules/Music/LICENSE) |
+| tldts | 站点域名解析 | [许可](ZenFocus/tldts-LICENSE.txt) |

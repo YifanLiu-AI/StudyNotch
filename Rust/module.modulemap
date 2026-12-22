@@ -1,0 +1,1 @@
+module StudyCore { header "bridge.h" export * }
